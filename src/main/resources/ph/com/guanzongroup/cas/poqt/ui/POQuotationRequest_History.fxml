@@ -1,27 +1,5 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<?import de.jensd.fx.glyphs.fontawesome.FontAwesomeIconView?>
-<?import java.net.URL?>
-<?import javafx.geometry.Insets?>
-<?import javafx.scene.control.Button?>
-<?import javafx.scene.control.DatePicker?>
-<?import javafx.scene.control.Label?>
-<?import javafx.scene.control.TableColumn?>
-<?import javafx.scene.control.TableView?>
-<?import javafx.scene.control.TextArea?>
-<?import javafx.scene.control.TextField?>
-<?import javafx.scene.effect.Blend?>
-<?import javafx.scene.layout.AnchorPane?>
-<?import javafx.scene.layout.BorderPane?>
-<?import javafx.scene.layout.ColumnConstraints?>
-<?import javafx.scene.layout.GridPane?>
-<?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.RowConstraints?>
-<?import javafx.scene.layout.Region?>
-<?import javafx.scene.layout.StackPane?>
-<?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
-
-<AnchorPane xmlns="http://javafx.com/javafx/8.0.141" xmlns:fx="http://javafx.com/fxml/1" fx:id="apMainAnchor" minWidth="1455.0" prefHeight="789.0">
+<?xml version='1.0' encoding='UTF-8'?>
+<?import de.jensd.fx.glyphs.fontawesome.FontAwesomeIconView?><?import java.net.URL?><?import javafx.geometry.Insets?><?import javafx.scene.control.Button?><?import javafx.scene.control.DatePicker?><?import javafx.scene.control.Label?><?import javafx.scene.control.TableColumn?><?import javafx.scene.control.TableView?><?import javafx.scene.control.TextArea?><?import javafx.scene.control.TextField?><?import javafx.scene.effect.Blend?><?import javafx.scene.layout.AnchorPane?><?import javafx.scene.layout.BorderPane?><?import javafx.scene.layout.ColumnConstraints?><?import javafx.scene.layout.GridPane?><?import javafx.scene.layout.HBox?><?import javafx.scene.layout.RowConstraints?><?import javafx.scene.layout.Region?><?import javafx.scene.layout.StackPane?><?import javafx.scene.layout.VBox?><?import javafx.scene.text.Font?><AnchorPane xmlns="http://javafx.com/javafx/8.0.141" xmlns:fx="http://javafx.com/fxml/1" fx:id="apMainAnchor" minWidth="1455.0" prefHeight="789.0">
     <children>
     <StackPane AnchorPane.bottomAnchor="0.0" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0" AnchorPane.topAnchor="0.0">
             <children>
@@ -31,7 +9,7 @@
 <children>
                         <AnchorPane prefWidth="1042.0" BorderPane.alignment="CENTER">
                             <children>
-                                <AnchorPane fx:id="apBrowse" style="-fx-background-color: #FFFFFF; -fx-border-color: transparent transparent #E2E4E8 transparent;" AnchorPane.bottomAnchor="0.0" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0" AnchorPane.topAnchor="0.0">
+                                <AnchorPane fx:id="apBrowse" AnchorPane.bottomAnchor="0.0" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0" AnchorPane.topAnchor="0.0" styleClass="screen-header">
                            <children>
                               <GridPane prefWidth="1447.0" AnchorPane.bottomAnchor="10.0" AnchorPane.leftAnchor="10.0" AnchorPane.topAnchor="10.0">
                                 <columnConstraints>
@@ -92,7 +70,7 @@
 </top>
                     
                     <center>
-                        <AnchorPane BorderPane.alignment="CENTER">
+                        <AnchorPane BorderPane.alignment="CENTER" styleClass="screen-body">
                      <children>
                         <AnchorPane AnchorPane.bottomAnchor="0.0" AnchorPane.leftAnchor="0.0" AnchorPane.topAnchor="0.0">
                             <children>
@@ -106,7 +84,7 @@
                                               <children>
                                                   <VBox spacing="10.0" AnchorPane.bottomAnchor="0.0" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0" AnchorPane.topAnchor="0.0">
                                                       <children>
-                                                          <AnchorPane fx:id="apMaster" style="-fx-border-color: #E2E4E8; -fx-border-radius: 8; -fx-background-radius: 8;">
+                                                          <AnchorPane fx:id="apMaster" styleClass="screen-card">
                                                               <children>
                                                                   <GridPane layoutX="11.0" layoutY="6.0" AnchorPane.bottomAnchor="10.0" AnchorPane.leftAnchor="10.0" AnchorPane.rightAnchor="10.0" AnchorPane.topAnchor="10.0">
                                                                       <columnConstraints>
@@ -131,7 +109,7 @@
                                                                   <RowConstraints maxHeight="-Infinity" minHeight="-Infinity" prefHeight="36.0" vgrow="SOMETIMES"/>
                                                                       </rowConstraints>
                                                                       <children>
-                                                      <AnchorPane maxWidth="-Infinity" minWidth="-Infinity" prefHeight="27.0" prefWidth="140.0" style="-fx-background-color: #FFE3C4; -fx-background-radius: 6;" GridPane.columnIndex="7"/>
+                                                      <AnchorPane maxWidth="-Infinity" minWidth="-Infinity" prefHeight="27.0" prefWidth="140.0" GridPane.columnIndex="7" styleClass="status-box"/>
                                                                             <Label fx:id="lblStatus" alignment="CENTER" contentDisplay="CENTER" prefHeight="27.0" prefWidth="142.0" text="STATUS" textAlignment="CENTER" GridPane.columnIndex="7" GridPane.columnSpan="2">
                                                                                 <font>
                                                                                     <Font name="System Bold" size="14.0"/>
@@ -189,7 +167,7 @@
                                                                   </GridPane>
                                                               </children>
                                                           </AnchorPane>
-                                                          <AnchorPane fx:id="apDetail" style="-fx-border-color: #E2E4E8; -fx-border-radius: 8; -fx-background-radius: 8;">
+                                                          <AnchorPane fx:id="apDetail" styleClass="screen-card">
                                                               <children>
                                                                   <GridPane AnchorPane.bottomAnchor="10.0" AnchorPane.leftAnchor="10.0" AnchorPane.rightAnchor="10.0" AnchorPane.topAnchor="10.0">
                                                                       <columnConstraints>
@@ -251,7 +229,7 @@
                                                   </VBox>
                                               </children>
                                           </AnchorPane>
-                                        <AnchorPane style="-fx-border-color: #E2E4E8; -fx-border-radius: 8; -fx-background-radius: 8;" VBox.vgrow="ALWAYS">
+                                        <AnchorPane VBox.vgrow="ALWAYS" styleClass="screen-card">
                                             <children>
                                                 <GridPane AnchorPane.bottomAnchor="10.0" AnchorPane.leftAnchor="10.0" AnchorPane.rightAnchor="10.0" AnchorPane.topAnchor="10.0">
                                                     <columnConstraints>
@@ -292,7 +270,7 @@
                             <children>
                                 <HBox fx:id="hbButtons" alignment="CENTER_LEFT" spacing="8.0" styleClass="screen-footer" AnchorPane.bottomAnchor="0.0" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0" AnchorPane.topAnchor="0.0">
                                     <children>
-                              <Label fx:id="lblSource" managed="false" text="Industry" visible="false" styleClass="footer-source"/>
+                              <Label fx:id="lblSource" text="Company" styleClass="footer-source"/>
                                         <Region HBox.hgrow="ALWAYS"/>
                                         <Button fx:id="btnBrowse" contentDisplay="LEFT" ellipsisString="" layoutX="185.0" layoutY="15.0" mnemonicParsing="false" onAction="#cmdButton_Click" styleClass="button_process" stylesheets="@../css/StyleSheet.css" text="Browse">
                                  <effect>

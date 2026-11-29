@@ -11,6 +11,7 @@ import ph.com.guanzongroup.cas.poqt.utility.Suggestion;
 import ph.com.guanzongroup.cas.poqt.ui.utility.EnterSearch;
 import ph.com.guanzongroup.cas.poqt.ui.utility.ScreenShortcuts;
 import ph.com.guanzongroup.cas.poqt.ui.utility.SearchFields;
+import org.guanzon.appdriver.agent.screen.ScreenFooter;
 import org.guanzon.appdriver.agent.screen.ScreenAccess;
 
 import org.guanzon.appdriver.agent.screen.ScreenInterface;
@@ -1009,16 +1010,8 @@ public class POQuotationRequest_EntryController implements Initializable, Screen
     }
 
     public void loadRecordSearch() {
-        try {
-            if (poController.POQuotationRequest().Master().Industry().getDescription() != null && !"".equals(poController.POQuotationRequest().Master().Industry().getDescription())) {
-                lblSource.setText(poController.POQuotationRequest().Master().Industry().getDescription());
-            } else {
-                lblSource.setText("General");
-            }
-        } catch (SQLException | GuanzonException ex) {
-            Logger.getLogger(getClass().getName()).log(Level.SEVERE, MiscUtil.getException(ex), ex);
-            ShowMessageFX.Error(null, pxeModuleName, MiscUtil.getException(ex));
-        }
+        //footer: the company this screen works with (standard for every transaction screen)
+        ScreenFooter.showCompany(lblSource, oApp, psCompanyId);
     }
 
     public void clearTextFields() {

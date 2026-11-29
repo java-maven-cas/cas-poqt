@@ -1230,3 +1230,95 @@ HBox.screen-footer {
     -fx-min-height: 0;
     -fx-pref-height: -1;
 }
+
+/******************************************************************************
+ * STANDARD SCREEN LOOK (2026-11-27, approved): the same in every module and   *
+ * every new screen. Header (search / filter bar) white; body light grey       *
+ * #F4F5F7 (as the cas-app shell) with white cards; section titles #EEF0F2     *
+ * with an orange edge; footer white. Fonts: the system font (Segoe UI), 12px  *
+ * labels and fields, 13px bold titles. No font on .root (it breaks the icons).*
+ * Keep this block identical in cas-po, cas-poqt, cas-clt and new modules.     *
+ ******************************************************************************/
+.screen-header, .filter-bar {
+    -fx-background-color: #FFFFFF;
+    -fx-border-color: transparent transparent #D5D8DD transparent;
+}
+.screen-body,
+.screen-body .tab-pane > .tab-content-area {
+    -fx-background-color: #F4F5F7;
+}
+.screen-body .tab-pane *.tab-header-area *.tab-header-background {
+    -fx-background-color: #F4F5F7;
+    -fx-border-color: transparent transparent #D5D8DD transparent;
+}
+HBox.screen-footer {
+    -fx-background-color: #FFFFFF;
+    -fx-border-color: #D5D8DD transparent transparent transparent;
+}
+.screen-card {
+    -fx-background-color: #FFFFFF;
+    -fx-border-color: #C3C8CF;
+    -fx-border-radius: 8;
+    -fx-background-radius: 8;
+}
+.section-title {
+    -fx-background-color: #EEF0F2;
+    -fx-background-radius: 4;
+    -fx-border-color: transparent transparent transparent #FF8201;
+    -fx-border-width: 0 0 0 3;
+    -fx-text-fill: #1F2328;
+    -fx-font-size: 13px;
+    -fx-font-weight: bold;
+    -fx-min-height: 28;
+}
+.status-box {
+    -fx-background-color: #EEF0F2;
+    -fx-background-radius: 6;
+}
+.text-field, .text-area, .combo-box, .date-picker > .text-field {
+    -fx-font-size: 12px;
+}
+/* outlines, tables and separators (the darker lines asked for on 2026-11-27) */
+.text-field, .text-area, .combo-box, .date-picker {
+    -fx-background-color: #A9AFB8, #FFFFFF;
+}
+.date-picker > .text-field {
+    -fx-background-color: transparent;
+}
+.text-field:focused, .text-area:focused, .combo-box:focused, .date-picker:focused {
+    -fx-background-color: #FF8201, #FFFFFF;
+}
+.text-field:disabled {
+    -fx-background-color: #B8BDC5, #F4F5F7;
+}
+.text-field.search-field {
+    -fx-background-image: url("search-field.png");
+    -fx-background-repeat: no-repeat;
+    -fx-background-position: right center;
+}
+.DisabledTextField {
+    -fx-border-color: #B8BDC5;
+}
+.button.button_process {
+    -fx-border-color: #A9AFB8;
+}
+.button.button_process:hover, .button.button_process:focused {
+    -fx-border-color: #FF8201;
+}
+#btnSave.button_process, #btnConfirm.button_process, #btnApprove.button_process, #btnOkay.button_process {
+    -fx-border-color: #FF8201;
+}
+.check-box > .box {
+    -fx-border-color: #8E959F;
+    -fx-border-radius: 3;
+    -fx-background-color: #FFFFFF;
+}
+.separator *.line {
+    -fx-border-color: #A3A9B2;
+    -fx-border-width: 1 0 0 0;
+    -fx-border-insets: 0;
+    -fx-background-color: transparent;
+}
+.separator:vertical *.line {
+    -fx-border-width: 0 0 0 1;
+}

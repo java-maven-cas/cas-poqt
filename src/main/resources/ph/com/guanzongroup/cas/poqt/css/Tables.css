@@ -200,3 +200,27 @@
 .table-row-cell:empty {
     -fx-background-color: #FFFFFF;
 }
+
+/* STANDARD SCREEN LOOK (2026-11-27): tables with darker grid lines and a light grey header */
+.table-view {
+    -fx-border-color: #A9AFB8;
+}
+.table-view .column-header-background {
+    -fx-background-color: #E6E9ED;
+    -fx-border-color: transparent transparent #A9AFB8 transparent;
+}
+.table-view .column-header {
+    -fx-border-color: transparent #C3C8CF transparent transparent;
+}
+.table-row-cell {
+    -fx-background-color: #D3D7DC, #FFFFFF;
+}
+.table-row-cell:odd {
+    -fx-background-color: #D3D7DC, #FBFBFC;
+}
+.table-row-cell:hover {
+    -fx-background-color: #D3D7DC, #F2F4F6;
+}
+.table-row-cell:selected, .table-row-cell:filled:selected {
+    -fx-background-color: #FFC88A, #FFE3C4;
+}

@@ -1,24 +1,5 @@
-<?xml version="1.0" encoding="UTF-8"?>
-<?import de.jensd.fx.glyphs.fontawesome.FontAwesomeIconView?>
-<?import java.net.URL?>
-<?import javafx.geometry.Insets?>
-<?import javafx.scene.control.Button?>
-<?import javafx.scene.control.Label?>
-<?import javafx.scene.control.TextField?>
-<?import javafx.scene.effect.Blend?>
-<?import javafx.scene.image.ImageView?>
-<?import javafx.scene.layout.AnchorPane?>
-<?import javafx.scene.layout.BorderPane?>
-<?import javafx.scene.layout.ColumnConstraints?>
-<?import javafx.scene.layout.GridPane?>
-<?import javafx.scene.layout.HBox?>
-<?import javafx.scene.layout.RowConstraints?>
-<?import javafx.scene.layout.Region?>
-<?import javafx.scene.layout.StackPane?>
-<?import javafx.scene.layout.VBox?>
-<?import javafx.scene.text.Font?>
-
-<AnchorPane xmlns="http://javafx.com/javafx/8.0.141" xmlns:fx="http://javafx.com/fxml/1" fx:id="apMainAnchor">
+<?xml version='1.0' encoding='UTF-8'?>
+<?import de.jensd.fx.glyphs.fontawesome.FontAwesomeIconView?><?import java.net.URL?><?import javafx.geometry.Insets?><?import javafx.scene.control.Button?><?import javafx.scene.control.Label?><?import javafx.scene.control.TextField?><?import javafx.scene.effect.Blend?><?import javafx.scene.image.ImageView?><?import javafx.scene.layout.AnchorPane?><?import javafx.scene.layout.BorderPane?><?import javafx.scene.layout.ColumnConstraints?><?import javafx.scene.layout.GridPane?><?import javafx.scene.layout.HBox?><?import javafx.scene.layout.RowConstraints?><?import javafx.scene.layout.Region?><?import javafx.scene.layout.StackPane?><?import javafx.scene.layout.VBox?><?import javafx.scene.text.Font?><AnchorPane xmlns="http://javafx.com/javafx/8.0.141" xmlns:fx="http://javafx.com/fxml/1" fx:id="apMainAnchor">
     <children>
     <StackPane AnchorPane.bottomAnchor="0.0" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0" AnchorPane.topAnchor="0.0">
             <children>
@@ -26,7 +7,7 @@
                     <top>
                         <AnchorPane BorderPane.alignment="CENTER" visible="false" managed="false">
                             <children>
-                                <AnchorPane fx:id="apBrowse" style="-fx-background-color: #FFFFFF; -fx-border-color: transparent transparent #E2E4E8 transparent;" AnchorPane.bottomAnchor="0.0" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0" AnchorPane.topAnchor="0.0"/>
+                                <AnchorPane fx:id="apBrowse" AnchorPane.bottomAnchor="0.0" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0" AnchorPane.topAnchor="0.0" styleClass="screen-header"/>
                             </children>
                         </AnchorPane>
                     </top>
@@ -53,11 +34,11 @@
                         </AnchorPane>
                     </bottom>
                     <center>
-                        <AnchorPane BorderPane.alignment="CENTER">
+                        <AnchorPane BorderPane.alignment="CENTER" styleClass="screen-body">
                <children>
                         <VBox prefHeight="672.0" prefWidth="751.0" AnchorPane.bottomAnchor="0.0" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0" AnchorPane.topAnchor="0.0">
                            <children>
-                              <AnchorPane fx:id="apAttachment" prefWidth="200.0" style="-fx-border-color: #E2E4E8; -fx-border-radius: 8; -fx-background-radius: 8;">
+                              <AnchorPane fx:id="apAttachment" prefWidth="200.0" styleClass="screen-card">
                                  <children>
                                     <GridPane AnchorPane.bottomAnchor="10.0" AnchorPane.leftAnchor="10.0" AnchorPane.rightAnchor="10.0" AnchorPane.topAnchor="10.0">
                                       <columnConstraints>
@@ -86,7 +67,7 @@
                                     <Insets bottom="5.0" left="5.0" right="5.0" top="5.0"/>
                                  </VBox.margin>
                               </AnchorPane>
-                        <AnchorPane minHeight="599.0" minWidth="741.0" style="-fx-border-color: #E2E4E8; -fx-border-radius: 8; -fx-background-radius: 8;">
+                        <AnchorPane minHeight="599.0" minWidth="741.0" styleClass="screen-card">
                            <children>
                               <HBox AnchorPane.bottomAnchor="0.0" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0" AnchorPane.topAnchor="0.0">
                                  <children>

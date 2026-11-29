@@ -1,7 +1,9 @@
 package ph.com.guanzongroup.cas.poqt.ui;
+import ph.com.guanzongroup.cas.poqt.ui.utility.MonitorPick;
 import ph.com.guanzongroup.cas.poqt.ui.utility.EnterSearch;
 import ph.com.guanzongroup.cas.poqt.ui.utility.ScreenShortcuts;
 import ph.com.guanzongroup.cas.poqt.ui.utility.SearchFields;
+import org.guanzon.appdriver.agent.screen.ScreenFooter;
 import org.guanzon.appdriver.agent.screen.ScreenAccess;
 
 import org.guanzon.appdriver.agent.screen.ScreenInterface;
@@ -1230,21 +1232,13 @@ public class POQuotation_ConfirmationController implements Initializable, Screen
     }
 
     public void loadRecordSearch() {
-        try {
-            if (poController.POQuotation().Master().Industry().getDescription() != null && !"".equals(poController.POQuotation().Master().Industry().getDescription())) {
-                lblSource.setText(poController.POQuotation().Master().Industry().getDescription());
-            } else {
-                lblSource.setText("General");
-            }
-            tfSearchBranch.setText(poController.POQuotation().getSearchBranch());
-            tfSearchDepartment.setText(poController.POQuotation().getSearchDepartment());
-            tfSearchSupplier.setText(poController.POQuotation().getSearchSupplier());
-            tfSearchCategory.setText(poController.POQuotation().getSearchCategory());
-            JFXUtil.updateCaretPositions(apBrowse);
-        } catch (SQLException | GuanzonException ex) {
-            Logger.getLogger(getClass().getName()).log(Level.SEVERE, MiscUtil.getException(ex), ex);
-            ShowMessageFX.Error(null, pxeModuleName, MiscUtil.getException(ex));
-        }
+        //footer: the company this screen works with (standard for every transaction screen)
+        ScreenFooter.showCompany(lblSource, oApp, psCompanyId);
+        tfSearchBranch.setText(poController.POQuotation().getSearchBranch());
+        tfSearchDepartment.setText(poController.POQuotation().getSearchDepartment());
+        tfSearchSupplier.setText(poController.POQuotation().getSearchSupplier());
+        tfSearchCategory.setText(poController.POQuotation().getSearchCategory());
+        JFXUtil.updateCaretPositions(apBrowse);
     }
 
     public void loadRecordAttachment(boolean lbloadImage) {
@@ -1440,6 +1434,27 @@ public class POQuotation_ConfirmationController implements Initializable, Screen
             Logger.getLogger(getClass().getName()).log(Level.SEVERE, MiscUtil.getException(ex), ex);
             ShowMessageFX.Error(null, pxeModuleName, MiscUtil.getException(ex));
         }
+    }
+
+    /**
+     * Opens a transaction picked in cas-app's system monitor: loads the list
+     * (as Retrieve does), selects the transaction's row and opens it as a click
+     * on the row would. Runs after initialize()'s own setup.
+     */
+    public void retrieveBySystemMonitor(String fsTransNo) {
+        Platform.runLater(() -> {
+            retrievePOQuotation();
+            int lnIndex = -1;
+            for (int lnCtr = 0; lnCtr < poController.POQuotation().getPOQuotationCount(); lnCtr++) {
+                if (fsTransNo.equals(poController.POQuotation().POQuotationList(lnCtr).getTransactionNo())) {
+                    lnIndex = lnCtr;
+                    break;
+                }
+            }
+            MonitorPick.whenListed(tblViewMainList, lnIndex, this::loadTableDetailFromMain,
+                    () -> ShowMessageFX.Information(null, pxeModuleName, "Transaction " + fsTransNo
+                            + " is not in this screen's list (it may have been processed already)."));
+        });
     }
 
     public void loadTableDetailFromMain() {

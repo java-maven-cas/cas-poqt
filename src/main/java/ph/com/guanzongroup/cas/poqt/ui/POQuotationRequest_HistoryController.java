@@ -7,6 +7,7 @@ import ph.com.guanzongroup.cas.poqt.ui.utility.EnterSearch;
 import ph.com.guanzongroup.cas.poqt.ui.utility.ScreenShortcuts;
 import ph.com.guanzongroup.cas.poqt.ui.utility.SearchFields;
 
+import org.guanzon.appdriver.agent.screen.ScreenFooter;
 import org.guanzon.appdriver.agent.screen.ScreenInterface;
 import ph.com.guanzongroup.cas.poqt.ui.utility.CustomCommonUtil;
 import ph.com.guanzongroup.cas.poqt.ui.utility.JFXUtil;
@@ -583,22 +584,14 @@ public class POQuotationRequest_HistoryController implements Initializable, Scre
     }
 
     public void loadRecordSearch() {
-        try {
-            if (poController.POQuotationRequest().Master().Industry().getDescription() != null && !"".equals(poController.POQuotationRequest().Master().Industry().getDescription())) {
-                lblSource.setText(poController.POQuotationRequest().Master().Industry().getDescription());
-            } else {
-                lblSource.setText("General");
-            }
+        //footer: the company this screen works with (standard for every transaction screen)
+        ScreenFooter.showCompany(lblSource, oApp, psCompanyId);
 //            String lsSearchTransactionDate = CustomCommonUtil.formatDateToShortString(poController.POQuotationRequest().Master().getExpectedPurchaseDate());
 //            dpSearchTransactionDate.setValue(CustomCommonUtil.parseDateStringToLocalDate(lsSearchTransactionDate, "yyyy-MM-dd"));
 
-            tfSearchDepartment.setText(poController.POQuotationRequest().getSearchDepartment());
-            tfSearchCategory.setText(poController.POQuotationRequest().getSearchCategory());
-            JFXUtil.updateCaretPositions(apBrowse);
-        } catch (SQLException | GuanzonException ex) {
-            Logger.getLogger(getClass().getName()).log(Level.SEVERE, MiscUtil.getException(ex), ex);
-            ShowMessageFX.Error(null, pxeModuleName, MiscUtil.getException(ex));
-        }
+        tfSearchDepartment.setText(poController.POQuotationRequest().getSearchDepartment());
+        tfSearchCategory.setText(poController.POQuotationRequest().getSearchCategory());
+        JFXUtil.updateCaretPositions(apBrowse);
     }
 
     public void clearTextFields() {
