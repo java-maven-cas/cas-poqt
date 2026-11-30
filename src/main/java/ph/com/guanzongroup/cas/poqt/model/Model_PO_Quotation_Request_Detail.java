@@ -9,11 +9,11 @@ import org.guanzon.appdriver.agent.services.ReferenceCache;
 import org.guanzon.appdriver.base.GuanzonException;
 import org.guanzon.appdriver.base.MiscUtil;
 import org.guanzon.appdriver.constant.EditMode;
-import org.guanzon.cas.inv.model.Model_Inventory;
-import org.guanzon.cas.inv.services.InvModels;
-import org.guanzon.cas.parameter.model.Model_Brand;
-import org.guanzon.cas.parameter.model.Model_Model;
-import org.guanzon.cas.parameter.services.ParamModels;
+import ph.com.guanzongroup.cas.invx.model.Model_Inventory;
+import ph.com.guanzongroup.cas.invx.services.InvModels;
+import ph.com.guanzongroup.cas.param.model.Model_Brand;
+import ph.com.guanzongroup.cas.param.model.Model_Model;
+import ph.com.guanzongroup.cas.param.services.ParamModels;
 import org.json.simple.JSONObject;
 
 /**

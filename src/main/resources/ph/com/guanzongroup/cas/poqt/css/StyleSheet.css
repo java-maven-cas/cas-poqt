@@ -1322,3 +1322,47 @@ HBox.screen-footer {
 .separator:vertical *.line {
     -fx-border-width: 0 0 0 1;
 }
+
+/******************************************************************************
+ * COMPACT SCREENS (2026-11-29, approved): smaller fields and less spacing so *
+ * screens with many fields fit; text stays 12px. Fields 24 px in 28 px rows  *
+ * (4 px gap), column gaps 8, card padding 6 / 8, gaps 6, footer 40 px with   *
+ * 28 px buttons, table rows 24 px. Keep this block the same in every module. *
+ ******************************************************************************/
+.text-field, .date-picker, .combo-box {
+    -fx-min-height: 24;
+    -fx-pref-height: 24;
+}
+.text-field {
+    -fx-padding: 0 7 0 7;
+    -fx-background-radius: 4, 3;
+}
+.date-picker > .text-field, .combo-box > .text-field, .table-view .text-field {
+    -fx-min-height: 0;
+    -fx-pref-height: -1;
+}
+.text-area { -fx-background-radius: 4, 3; }
+.combo-box > .list-cell { -fx-padding: 0 6 0 7; }
+.button.button_process {
+    -fx-min-height: 28;
+    -fx-pref-height: 28;
+    -fx-padding: 0 10 0 9;
+    -fx-graphic-text-gap: 6;
+    -fx-background-radius: 5;
+    -fx-border-radius: 5;
+}
+HBox.screen-footer {
+    -fx-padding: 6 8 6 8;
+    -fx-min-height: 40;
+    -fx-spacing: 4;
+}
+.footer-divider { -fx-min-height: 22; -fx-max-height: 22; }
+.screen-card { -fx-border-radius: 6; -fx-background-radius: 6; }
+.section-title {
+    -fx-min-height: 22;
+    -fx-pref-height: 22;
+    -fx-font-size: 12px;
+    -fx-padding: 0 8 0 8;
+}
+.table-view .column-header-background .column-header { -fx-pref-height: 26; -fx-min-height: 26; }
+.table-row-cell { -fx-cell-size: 24px; }

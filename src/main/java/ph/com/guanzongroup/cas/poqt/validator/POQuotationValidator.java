@@ -10,7 +10,7 @@ import java.util.logging.Logger;
 import org.guanzon.appdriver.base.GRiderCAS;
 import org.guanzon.appdriver.base.GuanzonException;
 import org.guanzon.appdriver.iface.GValidator;
-import org.guanzon.cas.inv.InvTransCons;
+import ph.com.guanzongroup.cas.invx.InvTransCons;
 import org.json.simple.JSONObject;
 import ph.com.guanzongroup.cas.poqt.model.Model_PO_Quotation_Detail;
 import ph.com.guanzongroup.cas.poqt.model.Model_PO_Quotation_Master;

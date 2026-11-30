@@ -9,14 +9,14 @@ import org.guanzon.appdriver.base.GuanzonException;
 import org.guanzon.appdriver.base.MiscUtil;
 import org.guanzon.appdriver.base.SQLUtil;
 import org.guanzon.appdriver.constant.RecordStatus;
-import org.guanzon.cas.client.account.AP_Client_Master;
-import org.guanzon.cas.client.services.ClientControllers;
-import org.guanzon.cas.inv.Inventory;
-import org.guanzon.cas.inv.services.InvControllers;
-import org.guanzon.cas.parameter.Brand;
-import org.guanzon.cas.parameter.CategoryLevel2;
-import org.guanzon.cas.parameter.ModelVariant;
-import org.guanzon.cas.parameter.services.ParamControllers;
+import ph.com.guanzongroup.cas.clt.controller.AP_Client_Master;
+import ph.com.guanzongroup.cas.clt.services.ClientControllers;
+import ph.com.guanzongroup.cas.invx.Inventory;
+import ph.com.guanzongroup.cas.invx.services.InvControllers;
+import ph.com.guanzongroup.cas.param.controller.Brand;
+import ph.com.guanzongroup.cas.param.controller.CategoryLevel2;
+import ph.com.guanzongroup.cas.param.controller.ModelVariant;
+import ph.com.guanzongroup.cas.param.services.ParamControllers;
 import ph.com.guanzongroup.cas.poqt.utility.Suggestion;
 
 /**

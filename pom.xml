@@ -20,19 +20,20 @@
             <artifactId>appdriver-agent</artifactId>
             <version>0.2-SNAPSHOT</version>
         </dependency>
+        <!-- converted modules (instead of cas-parameter, cas-client, cas-inv) -->
         <dependency>
-            <groupId>org.guanzon</groupId>
-            <artifactId>cas-parameter</artifactId>
+            <groupId>ph.com.guanzongroup</groupId>
+            <artifactId>cas-param</artifactId>
             <version>0.2-SNAPSHOT</version>
         </dependency>
         <dependency>
-            <groupId>org.guanzon</groupId>
-            <artifactId>cas-client</artifactId>
+            <groupId>ph.com.guanzongroup</groupId>
+            <artifactId>cas-clt</artifactId>
             <version>0.2-SNAPSHOT</version>
         </dependency>
         <dependency>
-            <groupId>org.guanzon</groupId>
-            <artifactId>cas-inv</artifactId>
+            <groupId>ph.com.guanzongroup</groupId>
+            <artifactId>cas-invx</artifactId>
             <version>0.2-SNAPSHOT</version>
         </dependency>
         <dependency>

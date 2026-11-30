@@ -1,4 +1,5 @@
 package ph.com.guanzongroup.cas.poqt.ui;
+import org.guanzon.appdriver.agent.screen.ScreenSignals;
 import ph.com.guanzongroup.cas.poqt.ui.utility.MonitorPick;
 import ph.com.guanzongroup.cas.poqt.ui.utility.EnterSearch;
 import ph.com.guanzongroup.cas.poqt.ui.utility.ScreenShortcuts;
@@ -386,7 +387,7 @@ public class POQuotation_ApprovalController implements Initializable, ScreenInte
                     case "btnReturn":
                         poJSON = new JSONObject();
                         if (ShowMessageFX.YesNo(null, pxeModuleName, "Are you sure you want to return transaction?") == true) {
-                            poJSON = poController.POQuotation().ReturnTransaction("");
+                            poJSON = ScreenSignals.changed(poController.POQuotation().ReturnTransaction(""));
                             if ("error".equals((String) poJSON.get("result"))) {
                                 ShowMessageFX.Warning(null, pxeModuleName, (String) poJSON.get("message"));
                                 return;
@@ -402,7 +403,7 @@ public class POQuotation_ApprovalController implements Initializable, ScreenInte
                     case "btnApprove":
                         poJSON = new JSONObject();
                         if (ShowMessageFX.YesNo(null, pxeModuleName, "Are you sure you want to approve transaction?") == true) {
-                            poJSON = poController.POQuotation().ApproveTransaction("");
+                            poJSON = ScreenSignals.changed(poController.POQuotation().ApproveTransaction(""));
                             if ("error".equals((String) poJSON.get("result"))) {
                                 ShowMessageFX.Warning(null, pxeModuleName, (String) poJSON.get("message"));
                                 return;
@@ -418,7 +419,7 @@ public class POQuotation_ApprovalController implements Initializable, ScreenInte
                     case "btnDisapprove":
                         poJSON = new JSONObject();
                         if (ShowMessageFX.YesNo(null, pxeModuleName, "Are you sure you want to disapprove transaction?") == true) {
-                            poJSON = poController.POQuotation().DisApproveTransaction("");
+                            poJSON = ScreenSignals.changed(poController.POQuotation().DisApproveTransaction(""));
                             if ("error".equals((String) poJSON.get("result"))) {
                                 ShowMessageFX.Warning(null, pxeModuleName, (String) poJSON.get("message"));
                                 return;

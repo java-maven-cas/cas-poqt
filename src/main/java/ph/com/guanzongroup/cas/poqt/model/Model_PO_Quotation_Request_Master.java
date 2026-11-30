@@ -8,12 +8,12 @@ import org.guanzon.appdriver.agent.services.Model;
 import org.guanzon.appdriver.base.GuanzonException;
 import org.guanzon.appdriver.base.MiscUtil;
 import org.guanzon.appdriver.constant.EditMode;
-import org.guanzon.cas.parameter.model.Model_Branch;
-import org.guanzon.cas.parameter.model.Model_Category;
-import org.guanzon.cas.parameter.model.Model_Category_Level2;
-import org.guanzon.cas.parameter.model.Model_Department;
-import org.guanzon.cas.parameter.model.Model_Industry;
-import org.guanzon.cas.parameter.services.ParamModels;
+import ph.com.guanzongroup.cas.param.model.Model_Branch;
+import ph.com.guanzongroup.cas.param.model.Model_Category;
+import ph.com.guanzongroup.cas.param.model.Model_Category_Level2;
+import ph.com.guanzongroup.cas.param.model.Model_Department;
+import ph.com.guanzongroup.cas.param.model.Model_Industry;
+import ph.com.guanzongroup.cas.param.services.ParamModels;
 import org.json.simple.JSONObject;
 import ph.com.guanzongroup.cas.poqt.status.POQuotationRequestStatus;
 

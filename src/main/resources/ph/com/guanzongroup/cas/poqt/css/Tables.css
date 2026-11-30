@@ -224,3 +224,7 @@
 .table-row-cell:selected, .table-row-cell:filled:selected {
     -fx-background-color: #FFC88A, #FFE3C4;
 }
+
+/* COMPACT SCREENS (2026-11-29): table rows 24 px, header 26 px (same block in StyleSheet.css) */
+.table-row-cell { -fx-cell-size: 24px; }
+.table-view .column-header-background .column-header { -fx-pref-height: 26; -fx-min-height: 26; }

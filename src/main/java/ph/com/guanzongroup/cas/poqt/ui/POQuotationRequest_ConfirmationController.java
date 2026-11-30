@@ -3,6 +3,7 @@
  * Click nbfs://nbhost/SystemFileSystem/Templates/javafx/FXMLController.java to edit this template
  */
 package ph.com.guanzongroup.cas.poqt.ui;
+import org.guanzon.appdriver.agent.screen.ScreenSignals;
 import ph.com.guanzongroup.cas.poqt.ui.utility.MonitorPick;
 import ph.com.guanzongroup.cas.poqt.ui.utility.EnterSearch;
 import ph.com.guanzongroup.cas.poqt.ui.utility.ScreenShortcuts;
@@ -273,7 +274,7 @@ public class POQuotationRequest_ConfirmationController implements Initializable,
                         //Validator
                         poJSON = new JSONObject();
                         if (ShowMessageFX.YesNo(null, pxeModuleName, "Are you sure you want to save the transaction?") == true) {
-                            poJSON = poController.POQuotationRequest().SaveTransaction();
+                            poJSON = ScreenSignals.changed(poController.POQuotationRequest().SaveTransaction());
                             if (!"success".equals((String) poJSON.get("result"))) {
                                 ShowMessageFX.Warning(null, pxeModuleName, (String) poJSON.get("message"));
                                 poController.POQuotationRequest().AddDetail();
@@ -289,7 +290,7 @@ public class POQuotationRequest_ConfirmationController implements Initializable,
                                 if ("success".equals(loJSON.get("result"))) {
                                     if (poController.POQuotationRequest().Master().getTransactionStatus().equals(POQuotationRequestStatus.OPEN)) {
                                         if (ShowMessageFX.YesNo(null, pxeModuleName, "Do you want to confirm this transaction?")) {
-                                            loJSON = poController.POQuotationRequest().ConfirmTransaction("");
+                                            loJSON = ScreenSignals.changed(poController.POQuotationRequest().ConfirmTransaction(""));
                                             if ("success".equals((String) loJSON.get("result"))) {
                                                 ShowMessageFX.Information((String) loJSON.get("message"), pxeModuleName, null);
                                                 JFXUtil.highlightByKey(tblViewMainList, String.valueOf(pnMain + 1), "#C1E1C1", highlightedRowsMain);
@@ -309,7 +310,7 @@ public class POQuotationRequest_ConfirmationController implements Initializable,
                     case "btnConfirm":
                         poJSON = new JSONObject();
                         if (ShowMessageFX.YesNo(null, pxeModuleName, "Are you sure you want to confirm transaction?") == true) {
-                            poJSON = poController.POQuotationRequest().ConfirmTransaction("");
+                            poJSON = ScreenSignals.changed(poController.POQuotationRequest().ConfirmTransaction(""));
                             if ("error".equals((String) poJSON.get("result"))) {
                                 ShowMessageFX.Warning(null, pxeModuleName, (String) poJSON.get("message"));
                                 return;
@@ -326,9 +327,9 @@ public class POQuotationRequest_ConfirmationController implements Initializable,
                         poJSON = new JSONObject();
                         if (ShowMessageFX.YesNo(null, pxeModuleName, "Are you sure you want to void transaction?") == true) {
                             if (POQuotationRequestStatus.CONFIRMED.equals(poController.POQuotationRequest().Master().getTransactionStatus())) {
-                                poJSON = poController.POQuotationRequest().CancelTransaction("");
+                                poJSON = ScreenSignals.changed(poController.POQuotationRequest().CancelTransaction(""));
                             } else {
-                                poJSON = poController.POQuotationRequest().VoidTransaction("");
+                                poJSON = ScreenSignals.changed(poController.POQuotationRequest().VoidTransaction(""));
                             }
                             if ("error".equals((String) poJSON.get("result"))) {
                                 ShowMessageFX.Warning(null, pxeModuleName, (String) poJSON.get("message"));
@@ -345,7 +346,7 @@ public class POQuotationRequest_ConfirmationController implements Initializable,
                     case "btnReturn":
                         poJSON = new JSONObject();
                         if (ShowMessageFX.YesNo(null, pxeModuleName, "Are you sure you want to return transaction?") == true) {
-                            poJSON = poController.POQuotationRequest().ReturnTransaction("");
+                            poJSON = ScreenSignals.changed(poController.POQuotationRequest().ReturnTransaction(""));
                             if ("error".equals((String) poJSON.get("result"))) {
                                 ShowMessageFX.Warning(null, pxeModuleName, (String) poJSON.get("message"));
                                 return;
