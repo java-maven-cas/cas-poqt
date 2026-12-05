@@ -3,7 +3,7 @@
     <modelVersion>4.0.0</modelVersion>
     <groupId>ph.com.guanzongroup</groupId>
     <artifactId>cas-poqt</artifactId>
-    <version>0.2-SNAPSHOT</version>
+    <version>0.3-SNAPSHOT</version>
     <packaging>jar</packaging>
     <name>cas-poqt</name>
     <description>PO Quotation Request and PO Quotation controllers, validators and models (ph.com.guanzongroup.cas.poqt).</description>
@@ -16,25 +16,25 @@
 
     <dependencies>
         <dependency>
-            <groupId>org.guanzon</groupId>
+            <groupId>ph.com.guanzongroup</groupId>
             <artifactId>appdriver-agent</artifactId>
-            <version>0.2-SNAPSHOT</version>
+            <version>0.3-SNAPSHOT</version>
         </dependency>
         <!-- converted modules (instead of cas-parameter, cas-client, cas-inv) -->
         <dependency>
             <groupId>ph.com.guanzongroup</groupId>
             <artifactId>cas-param</artifactId>
-            <version>0.2-SNAPSHOT</version>
+            <version>0.3-SNAPSHOT</version>
         </dependency>
         <dependency>
             <groupId>ph.com.guanzongroup</groupId>
             <artifactId>cas-clt</artifactId>
-            <version>0.2-SNAPSHOT</version>
+            <version>0.3-SNAPSHOT</version>
         </dependency>
         <dependency>
             <groupId>ph.com.guanzongroup</groupId>
             <artifactId>cas-invx</artifactId>
-            <version>0.2-SNAPSHOT</version>
+            <version>0.3-SNAPSHOT</version>
         </dependency>
         <dependency>
             <groupId>com.googlecode.json-simple</groupId>

@@ -15,8 +15,8 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import org.guanzon.appdriver.agent.services.Model;
-import org.guanzon.appdriver.constant.EditMode;
+import ph.com.guanzongroup.appdriver.agent.services.Model;
+import ph.com.guanzongroup.appdriver.constant.EditMode;
 import org.json.simple.JSONObject;
 import org.mockito.stubbing.Answer;
 

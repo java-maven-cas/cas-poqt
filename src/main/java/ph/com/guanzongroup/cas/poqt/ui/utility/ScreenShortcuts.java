@@ -13,7 +13,7 @@ import javafx.scene.input.KeyCombination;
 import javafx.scene.input.KeyEvent;
 import javafx.stage.Window;
 import javafx.stage.WindowEvent;
-import org.guanzon.appdriver.base.CommonUtils;
+import ph.com.guanzongroup.appdriver.base.CommonUtils;
 
 /**
  * Keyboard shortcuts for a screen's buttons, and a guard against closing the

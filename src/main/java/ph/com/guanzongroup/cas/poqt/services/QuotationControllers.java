@@ -1,7 +1,7 @@
 package ph.com.guanzongroup.cas.poqt.services;
 
-import org.guanzon.appdriver.base.GRiderCAS;
-import org.guanzon.appdriver.base.LogWrapper;
+import ph.com.guanzongroup.appdriver.base.GRiderCAS;
+import ph.com.guanzongroup.appdriver.base.LogWrapper;
 import ph.com.guanzongroup.cas.poqt.controller.POQuotation;
 import ph.com.guanzongroup.cas.poqt.controller.POQuotationRequest;
 
@@ -44,7 +44,7 @@ public class QuotationControllers {
         return poQuotation;
     }
 
-    private void setUp(org.guanzon.appdriver.agent.services.Transaction foTrans) {
+    private void setUp(ph.com.guanzongroup.appdriver.agent.services.Transaction foTrans) {
         foTrans.setApplicationDriver(poGRider);
         foTrans.setBranchCode(poGRider.getBranchCode());
         foTrans.setVerifyEntryNo(true);

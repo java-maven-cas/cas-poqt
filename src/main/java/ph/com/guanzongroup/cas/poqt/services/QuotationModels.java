@@ -1,6 +1,6 @@
 package ph.com.guanzongroup.cas.poqt.services;
 
-import org.guanzon.appdriver.base.GRiderCAS;
+import ph.com.guanzongroup.appdriver.base.GRiderCAS;
 import ph.com.guanzongroup.cas.poqt.model.Model_PO_Quotation_Detail;
 import ph.com.guanzongroup.cas.poqt.model.Model_PO_Quotation_Master;
 import ph.com.guanzongroup.cas.poqt.model.Model_PO_Quotation_Request_Detail;

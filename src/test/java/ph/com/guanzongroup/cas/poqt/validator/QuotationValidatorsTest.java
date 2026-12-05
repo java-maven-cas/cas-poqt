@@ -48,7 +48,7 @@ public class QuotationValidatorsTest {
     }
 
     private static JSONObject save(String fsIndustry, Object foMaster) {
-        org.guanzon.appdriver.iface.GValidator lo = QuotationValidators.quotation(fsIndustry);
+        ph.com.guanzongroup.appdriver.iface.GValidator lo = QuotationValidators.quotation(fsIndustry);
         lo.setTransactionStatus("0");
         lo.setMaster(foMaster);
         return lo.validate();
@@ -82,7 +82,7 @@ public class QuotationValidatorsTest {
         when(lo.getDepartmentId()).thenReturn("");
         when(lo.getTransactionStatus()).thenReturn("0");
 
-        org.guanzon.appdriver.iface.GValidator loValidator = QuotationValidators.quotationRequest("02");
+        ph.com.guanzongroup.appdriver.iface.GValidator loValidator = QuotationValidators.quotationRequest("02");
         loValidator.setTransactionStatus("0");
         loValidator.setMaster(lo);
         assertEquals("Department is not set.", loValidator.validate().get("message"));

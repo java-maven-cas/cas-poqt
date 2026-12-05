@@ -2,9 +2,9 @@ package ph.com.guanzongroup.cas.poqt.ui;
 
 import java.util.Arrays;
 import java.util.List;
-import org.guanzon.appdriver.agent.screen.ScreenAction;
-import org.guanzon.appdriver.agent.screen.ScreenEntry;
-import org.guanzon.appdriver.agent.screen.ScreenProvider;
+import ph.com.guanzongroup.appdriver.agent.screen.ScreenAction;
+import ph.com.guanzongroup.appdriver.agent.screen.ScreenEntry;
+import ph.com.guanzongroup.appdriver.agent.screen.ScreenProvider;
 
 /**
  * The screens cas-poqt offers to cas-app: PO Quotation Request and PO
@@ -12,7 +12,7 @@ import org.guanzon.appdriver.agent.screen.ScreenProvider;
  *
  * <p>
  * Registered in
- * {@code META-INF/services/org.guanzon.appdriver.agent.screen.ScreenProvider}.
+ * {@code META-INF/services/ph.com.guanzongroup.appdriver.agent.screen.ScreenProvider}.
  * The menu keys are the integsys controllers the existing menu rows
  * (xxxSysMenuOthers.sObjectNm) point to, so the same menu opens the integsys
  * screens in integsys and these in cas-app.</p>
@@ -70,7 +70,7 @@ public class QuotationScreens implements ScreenProvider {
     }
 
     /** FXML VIEWS + name + ".fxml"; menu key = the integsys controller of the same name. */
-    private static ScreenEntry screen(Class<? extends org.guanzon.appdriver.agent.screen.ScreenInterface> foController,
+    private static ScreenEntry screen(Class<? extends ph.com.guanzongroup.appdriver.agent.screen.ScreenInterface> foController,
             String fsName) {
         return ScreenEntry.of(foController, VIEWS + fsName + ".fxml", INTEGSYS + fsName + "Controller");
     }

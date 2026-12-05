@@ -15,7 +15,7 @@ import java.sql.SQLException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
-import org.guanzon.appdriver.base.GRiderCAS;
+import ph.com.guanzongroup.appdriver.base.GRiderCAS;
 import ph.com.guanzongroup.cas.invx.Inventory;
 import ph.com.guanzongroup.cas.invx.services.InvControllers;
 import ph.com.guanzongroup.cas.param.controller.ModelVariant;
