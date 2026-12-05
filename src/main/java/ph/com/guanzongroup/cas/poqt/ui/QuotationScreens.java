@@ -35,6 +35,7 @@ public class QuotationScreens implements ScreenProvider {
     private static final ScreenAction RETURN = ScreenAction.of("RETURN", "Return");
     private static final ScreenAction VOID = ScreenAction.of("VOID", "Void");
     private static final ScreenAction EXPORT = ScreenAction.of("EXPORT", "Export");
+    private static final ScreenAction PRINT = ScreenAction.of("PRINT", "Print");
     private static final ScreenAction ATTACH = ScreenAction.of("ATTACH", "Add / remove attachments");
 
     @Override
@@ -62,7 +63,10 @@ public class QuotationScreens implements ScreenProvider {
                         .withActions(UPDATE, CONFIRM, VOID, RETURN, ATTACH),
                 screen(POQuotation_ApprovalController.class, "POQuotation_Approval")
                         .withActions(APPROVE, DISAPPROVE, RETURN),
-                screen(POQuotation_HistoryController.class, "POQuotation_History"));
+                screen(POQuotation_HistoryController.class, "POQuotation_History"),
+                //report of the quotation requests
+                screen(POQRequestReportController.class, "POQRequestReport")
+                        .withActions(PRINT));
     }
 
     /** FXML VIEWS + name + ".fxml"; menu key = the integsys controller of the same name. */
