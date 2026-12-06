@@ -2587,10 +2587,16 @@ public class JFXUtil {
     }
 
     /*Shortened set of items in multiple comboboxes*/
-    public static <T> void setComboBoxItems(Pairs<ObservableList<T>, ComboBox<T>>... comboPairs) {
-        for (Pairs<ObservableList<T>, ComboBox<T>> pair : comboPairs) {
-            ObservableList<T> list = pair.key;
-            ComboBox<T> cb = pair.value;
+    /*
+     * Each pair keeps its own item type (one String list for one combo box, another type for the next).
+     * The wildcards let javac and the Eclipse compiler (VS Code) accept pairs of different types in one call;
+     * the old single <T> made Eclipse refuse it ("Cannot infer type arguments for Pairs<>").
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static void setComboBoxItems(Pairs<? extends ObservableList, ? extends ComboBox>... comboPairs) {
+        for (Pairs<? extends ObservableList, ? extends ComboBox> pair : comboPairs) {
+            ObservableList list = pair.key;
+            ComboBox cb = pair.value;
 
             cb.getItems().clear();
             cb.setItems(list);
