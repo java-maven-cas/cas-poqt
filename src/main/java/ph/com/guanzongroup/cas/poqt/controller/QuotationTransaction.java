@@ -18,6 +18,8 @@ import ph.com.guanzongroup.appdriver.base.GuanzonException;
 import ph.com.guanzongroup.appdriver.base.MiscUtil;
 import ph.com.guanzongroup.appdriver.base.SQLUtil;
 import ph.com.guanzongroup.appdriver.constant.EditMode;
+import ph.com.guanzongroup.appdriver.constant.UserRight;
+import ph.com.guanzongroup.cas.poqt.utility.Results;
 import org.json.simple.JSONArray;
 import org.json.simple.JSONObject;
 import org.json.simple.parser.ParseException;
@@ -132,6 +134,72 @@ public abstract class QuotationTransaction extends Transaction {
 
         poJSON.put("result", "success");
         return poJSON;
+    }
+
+    // =====================================================================
+    // Status changes without the authorization matrix (WI-0022, WI-0023)
+    // =====================================================================
+    /**
+     * Saves a status that needs no approval matrix: the validator runs, a
+     * supervisor-level user is asked for when needed, then the status and its
+     * history are saved.
+     */
+    @SuppressWarnings("unchecked")
+    protected JSONObject applyStatus(String fsStatus, String fsRemarks, boolean fbSupervisor, String fsSuccessMessage)
+            throws SQLException, GuanzonException, CloneNotSupportedException {
+        if (getEditMode() != EditMode.READY) {
+            return Results.error("No transacton was loaded.");
+        }
+        poJSON = isEntryOkay(fsStatus);
+        if (!"success".equals((String) poJSON.get("result"))) {
+            return poJSON;
+        }
+        if (fbSupervisor) {
+            poJSON = seekSupervisor();
+            if (!"success".equals((String) poJSON.get("result"))) {
+                return poJSON;
+            }
+        }
+        poJSON = statusChange(poMaster.getTable(), (String) poMaster.getValue("sTransNox"),
+                fsRemarks == null ? "" : fsRemarks, fsStatus, false);
+        if (!"success".equals((String) poJSON.get("result"))) {
+            return poJSON;
+        }
+        poJSON = new JSONObject();
+        poJSON.put("result", "success");
+        poJSON.put("message", fsSuccessMessage);
+        return poJSON;
+    }
+
+    /**
+     * A supervisor-level user or higher: the current user, or one who enters
+     * their credentials in the approval prompt.
+     */
+    protected JSONObject seekSupervisor() throws SQLException, GuanzonException {
+        if (poGRider.getUserLevel() > UserRight.ENCODER) {
+            return Results.success();
+        }
+        JSONObject loJSON = ShowDialogFX.getUserApproval(poGRider);
+        if (loJSON == null || "error".equals((String) loJSON.get("result"))) {
+            return loJSON == null ? Results.error("Approval was cancelled.") : loJSON;
+        }
+        if (Integer.parseInt(String.valueOf(loJSON.get("nUserLevl"))) <= UserRight.ENCODER) {
+            return Results.error("User is not an authorized approving officer..");
+        }
+        setApproving((String) loJSON.get("sUserIDxx"));
+        return Results.success();
+    }
+
+    /**
+     * Whether a record's sPrepared is the given user. sPrepared holds the user
+     * ID, or the encrypted user ID (longer than 10 characters).
+     */
+    protected boolean isPreparedBy(String fsPrepared, String fsUserID) {
+        if (fsPrepared == null || fsPrepared.isEmpty() || fsUserID == null) {
+            return false;
+        }
+        String lsPrepared = fsPrepared.length() > 10 ? poGRider.Decrypt(fsPrepared) : fsPrepared;
+        return fsUserID.equals(lsPrepared);
     }
 
     // =====================================================================

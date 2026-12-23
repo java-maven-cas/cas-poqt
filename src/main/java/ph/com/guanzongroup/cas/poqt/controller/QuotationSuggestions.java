@@ -157,6 +157,12 @@ public class QuotationSuggestions {
      */
     public List<Suggestion> inventory(String fsText, String fsCategory1, String fsCategory2, String fsBrandId,
             String fsModelId) throws SQLException, GuanzonException {
+        return inventory(fsText, fsCategory1, fsCategory2, fsBrandId, fsModelId, "");
+    }
+
+    /** WI-0022: also limited to an inventory type (empty: any), as the request's item search. */
+    public List<Suggestion> inventory(String fsText, String fsCategory1, String fsCategory2, String fsBrandId,
+            String fsModelId, String fsInvType) throws SQLException, GuanzonException {
         if (poInventory == null) {
             poInventory = new InvControllers(poGRider, null).Inventory();
         }
@@ -165,6 +171,7 @@ public class QuotationSuggestions {
                 + (isEmpty(fsCategory2) ? "" : " AND a.sCategCd2 = " + SQLUtil.toSQL(fsCategory2))
                 + (isEmpty(fsBrandId) ? "" : " AND a.sBrandIDx = " + SQLUtil.toSQL(fsBrandId))
                 + (isEmpty(fsModelId) ? "" : " AND a.sModelIDx = " + SQLUtil.toSQL(fsModelId))
+                + (isEmpty(fsInvType) ? "" : " AND a.sInvTypCd = " + SQLUtil.toSQL(fsInvType))
                 + " AND (" + starts("a.sBarCodex", fsText) + " OR " + contains("TRIM(a.sDescript)", fsText) + ")");
         List<Suggestion> laRows = new ArrayList<>();
         ResultSet loRS = poGRider.executeQuery(lsSQL + " GROUP BY a.sStockIDx ORDER BY a.sDescript LIMIT " + LIMIT);

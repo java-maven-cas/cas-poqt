@@ -1,5 +1,5 @@
 <?xml version='1.0' encoding='UTF-8'?>
-<?import de.jensd.fx.glyphs.fontawesome.FontAwesomeIconView?><?import java.net.URL?><?import javafx.geometry.Insets?><?import javafx.scene.control.Button?><?import javafx.scene.control.CheckBox?><?import javafx.scene.control.DatePicker?><?import javafx.scene.control.Label?><?import javafx.scene.control.TableColumn?><?import javafx.scene.control.TableView?><?import javafx.scene.control.TextArea?><?import javafx.scene.control.TextField?><?import javafx.scene.effect.Blend?><?import javafx.scene.layout.AnchorPane?><?import javafx.scene.layout.BorderPane?><?import javafx.scene.layout.ColumnConstraints?><?import javafx.scene.layout.GridPane?><?import javafx.scene.layout.HBox?><?import javafx.scene.layout.RowConstraints?><?import javafx.scene.layout.Region?><?import javafx.scene.layout.StackPane?><?import javafx.scene.layout.VBox?><?import javafx.scene.text.Font?><AnchorPane xmlns="http://javafx.com/javafx/8.0.141" xmlns:fx="http://javafx.com/fxml/1" id="AnchorPane" fx:id="apMainAnchor" minWidth="1377.0" prefHeight="789.0" prefWidth="1468.0">
+<?import de.jensd.fx.glyphs.fontawesome.FontAwesomeIconView?><?import java.net.URL?><?import javafx.geometry.Insets?><?import javafx.scene.control.Button?><?import javafx.scene.control.CheckBox?><?import javafx.scene.control.DatePicker?><?import javafx.scene.control.Label?><?import javafx.scene.control.ComboBox?><?import javafx.scene.control.Tab?><?import javafx.scene.image.ImageView?><?import javafx.scene.control.TabPane?><?import javafx.scene.control.TableColumn?><?import javafx.scene.control.TableView?><?import javafx.scene.control.TextArea?><?import javafx.scene.control.TextField?><?import javafx.scene.effect.Blend?><?import javafx.scene.layout.AnchorPane?><?import javafx.scene.layout.BorderPane?><?import javafx.scene.layout.ColumnConstraints?><?import javafx.scene.layout.GridPane?><?import javafx.scene.layout.HBox?><?import javafx.scene.layout.RowConstraints?><?import javafx.scene.layout.Region?><?import javafx.scene.layout.StackPane?><?import javafx.scene.layout.VBox?><?import javafx.scene.text.Font?><AnchorPane xmlns="http://javafx.com/javafx/8.0.141" xmlns:fx="http://javafx.com/fxml/1" id="AnchorPane" fx:id="apMainAnchor" minWidth="1377.0" prefHeight="789.0" prefWidth="1468.0">
     <children>
         <StackPane AnchorPane.bottomAnchor="0.0" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0" AnchorPane.topAnchor="0.0">
             <children>
@@ -42,6 +42,10 @@
                     <center>
                         <AnchorPane BorderPane.alignment="CENTER" styleClass="screen-body">
                      <children>
+                        <TabPane fx:id="tabPane" tabClosingPolicy="UNAVAILABLE" AnchorPane.bottomAnchor="6.0" AnchorPane.leftAnchor="6.0" AnchorPane.rightAnchor="6.0" AnchorPane.topAnchor="6.0">
+                          <tabs>
+                            <Tab fx:id="tabInformation" closable="false" style="-fx-font-weight: bold;" text="Information">
+                              <content>
                         <AnchorPane fx:id="apTransactionInfo" minHeight="0.0" minWidth="0.0" prefHeight="180.0" prefWidth="200.0" AnchorPane.bottomAnchor="6.0" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0" AnchorPane.topAnchor="6.0">
                             <children>
                                 
@@ -127,6 +131,12 @@
                                                                   <TextField fx:id="tfDepartment" disable="true" editable="false" layoutX="100.0" layoutY="133.0" styleClass="DisabledTextField" GridPane.columnIndex="2" GridPane.columnSpan="2" GridPane.rowIndex="5"/>
                                                                   <TextField fx:id="tfDestination" disable="true" editable="false" layoutX="100.0" layoutY="135.0" styleClass="DisabledTextField" GridPane.columnIndex="2" GridPane.columnSpan="2" GridPane.rowIndex="4"/>
                                                                   <TextField fx:id="tfCategory" promptText="Press F3: Search" GridPane.columnIndex="7" GridPane.rowIndex="4"/>
+                                                                  <Label text="Inventory Type" GridPane.columnIndex="5" GridPane.rowIndex="2">
+                                                                     <font>
+                                                                        <Font size="12.0"/>
+                                                                     </font>
+                                                                  </Label>
+                                                                  <TextField fx:id="tfInventoryType" promptText="Press F3: Search" GridPane.columnIndex="7" GridPane.rowIndex="2"/>
                                                                         <DatePicker fx:id="dpExpectedDate" maxWidth="139.0" GridPane.columnIndex="7" GridPane.rowIndex="5"/>
                                                       <TextArea fx:id="taRemarks" minHeight="-Infinity" prefHeight="27.0" GridPane.columnIndex="2" GridPane.columnSpan="6" GridPane.rowIndex="6" GridPane.rowSpan="2">
                                                          <GridPane.margin>
@@ -191,6 +201,7 @@
                                                                   <TextField fx:id="tfDescription" layoutX="519.0" layoutY="42.0" promptText="Press F3: Search" GridPane.columnIndex="2" GridPane.columnSpan="2" GridPane.rowIndex="3"/>
                                                                   <TextField fx:id="tfCost" alignment="CENTER_RIGHT" disable="true" editable="false" layoutX="519.0" layoutY="41.0" promptText="0.0000" styleClass="DisabledTextField" GridPane.columnIndex="7" GridPane.halignment="LEFT" GridPane.rowIndex="2"/>
                                                                           <TextField fx:id="tfQuantity" alignment="CENTER_RIGHT" GridPane.columnIndex="7" GridPane.rowIndex="3"/>
+                                                                  <Label fx:id="lblStockPosition" GridPane.columnIndex="3" GridPane.columnSpan="4" GridPane.halignment="RIGHT"><font><Font size="12.0"/></font></Label>
                                                                   <CheckBox fx:id="cbReverse" alignment="BOTTOM_RIGHT" mnemonicParsing="false" nodeOrientation="RIGHT_TO_LEFT" onAction="#cmdCheckBox_Click" text="Reverse" GridPane.columnIndex="7"/>
                                                                       </children>
                                                                   </GridPane>
@@ -233,6 +244,99 @@
                                           </HBox>
                             </children>
                                 </AnchorPane>
+                              </content>
+                            </Tab>
+                            <Tab fx:id="tabAttachments" closable="false" style="-fx-font-weight: bold;" text="Attachments">
+                              <content>
+                                <AnchorPane minHeight="0.0" minWidth="0.0">
+                                  <children>
+                                    <GridPane hgap="8.0" AnchorPane.bottomAnchor="6.0" AnchorPane.leftAnchor="6.0" AnchorPane.rightAnchor="6.0" AnchorPane.topAnchor="6.0">
+                                      <columnConstraints>
+                                        <ColumnConstraints hgrow="ALWAYS" percentWidth="30.0"/>
+                                        <ColumnConstraints hgrow="ALWAYS" percentWidth="70.0"/>
+                                      </columnConstraints>
+                                      <rowConstraints>
+                                        <RowConstraints vgrow="ALWAYS"/>
+                                      </rowConstraints>
+                                      <children>
+                                        <VBox maxHeight="Infinity" minWidth="0.0" spacing="6.0" style="-fx-padding: 6 8 6 8;" styleClass="screen-card" GridPane.columnIndex="0">
+                                          <children>
+                                            <Label alignment="CENTER_LEFT" maxWidth="Infinity" minHeight="28.0" prefHeight="28.0" style="-fx-padding: 0 8 0 8;" styleClass="section-title" text="Attachments"/>
+                                            <AnchorPane fx:id="apAttachments">
+                                              <children>
+                                                <GridPane hgap="8.0" vgap="4.0" AnchorPane.bottomAnchor="0.0" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0" AnchorPane.topAnchor="0.0">
+                                                  <columnConstraints>
+                                                    <ColumnConstraints halignment="RIGHT" hgrow="NEVER" minWidth="110.0" prefWidth="110.0"/>
+                                                    <ColumnConstraints hgrow="ALWAYS" minWidth="80.0"/>
+                                                  </columnConstraints>
+                                                  <children>
+                                                    <Label minWidth="-Infinity" text="Attachment No" GridPane.rowIndex="0"/>
+                                                    <TextField fx:id="tfAttachmentNo" disable="true" maxWidth="Infinity" styleClass="DisabledTextField" GridPane.columnIndex="1" GridPane.rowIndex="0"/>
+                                                    <Label minWidth="-Infinity" text="Attachment Type" GridPane.rowIndex="1"/>
+                                                    <ComboBox fx:id="cmbAttachmentType" maxWidth="Infinity" GridPane.columnIndex="1" GridPane.rowIndex="1"/>
+                                                  </children>
+                                                </GridPane>
+                                              </children>
+                                            </AnchorPane>
+                                            <TableView fx:id="tblAttachments" maxHeight="Infinity" minHeight="120.0" VBox.vgrow="ALWAYS">
+                                              <columns>
+                                                <TableColumn fx:id="tblRowNoAttachment" editable="false" maxWidth="30.0" minWidth="30.0" prefWidth="30.0" sortable="false" style="-fx-font-size: 12;" text="No"/>
+                                                <TableColumn fx:id="tblFileNameAttachment" editable="false" maxWidth="302.0" minWidth="-1.0" prefWidth="302.0" sortable="false" style="-fx-font-size: 12;" text="File Name"/>
+                                              </columns>
+                                            </TableView>
+                                            <AnchorPane fx:id="apAttachmentButtons">
+                                              <children>
+                                                <HBox alignment="CENTER_RIGHT" spacing="8.0" AnchorPane.bottomAnchor="0.0" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0" AnchorPane.topAnchor="0.0">
+                                                  <children>
+                                                    <Button fx:id="btnAddAttachment" mnemonicParsing="false" styleClass="button_process" text="Add">
+                                                      <graphic>
+                                                        <FontAwesomeIconView glyphName="PLUS"/>
+                                                      </graphic>
+                                                    </Button>
+                                                    <Button fx:id="btnRemoveAttachment" mnemonicParsing="false" styleClass="button_process" text="Remove">
+                                                      <graphic>
+                                                        <FontAwesomeIconView glyphName="TRASH"/>
+                                                      </graphic>
+                                                    </Button>
+                                                    <Button fx:id="btnDownloadAttachment" mnemonicParsing="false" styleClass="button_process" text="Download">
+                                                      <graphic>
+                                                        <FontAwesomeIconView glyphName="DOWNLOAD"/>
+                                                      </graphic>
+                                                    </Button>
+                                                  </children>
+                                                </HBox>
+                                              </children>
+                                            </AnchorPane>
+                                          </children>
+                                        </VBox>
+                                        <VBox maxHeight="Infinity" minWidth="0.0" spacing="6.0" style="-fx-padding: 6 8 6 8;" styleClass="screen-card" GridPane.columnIndex="1">
+                                          <children>
+                                            <Label alignment="CENTER_LEFT" maxWidth="Infinity" minHeight="28.0" prefHeight="28.0" style="-fx-padding: 0 8 0 8;" styleClass="section-title" text="Preview"/>
+                                            <StackPane fx:id="stackPane1" maxHeight="Infinity" maxWidth="Infinity" minHeight="0.0" minWidth="0.0" style="-fx-background-color: #F7F8F9; -fx-border-color: #D5D8DD; -fx-border-radius: 6; -fx-background-radius: 6;" VBox.vgrow="ALWAYS">
+                                              <children>
+                                                <ImageView fx:id="imageView" fitHeight="150.0" fitWidth="200.0" pickOnBounds="true" preserveRatio="true"/>
+                                                <Button fx:id="btnArrowLeft" mnemonicParsing="false" prefHeight="28.0" prefWidth="38.0" styleClass="button_process" StackPane.alignment="CENTER_LEFT">
+                                                  <graphic>
+                                                    <FontAwesomeIconView fill="WHITE" glyphName="ANGLE_LEFT" size="27.0"/>
+                                                  </graphic>
+                                                </Button>
+                                                <Button fx:id="btnArrowRight" mnemonicParsing="false" prefHeight="28.0" prefWidth="38.0" styleClass="button_process" StackPane.alignment="CENTER_RIGHT">
+                                                  <graphic>
+                                                    <FontAwesomeIconView fill="WHITE" glyphName="ANGLE_RIGHT" size="27.0"/>
+                                                  </graphic>
+                                                </Button>
+                                              </children>
+                                            </StackPane>
+                                          </children>
+                                        </VBox>
+                                      </children>
+                                    </GridPane>
+                                  </children>
+                                </AnchorPane>
+                              </content>
+                            </Tab>
+                          </tabs>
+                        </TabPane>
                      </children>
                         </AnchorPane>
                     </center>

@@ -171,9 +171,11 @@ public class QuotationApprovalTest extends QuotationTestBase {
         }
         assertEquals("[1, 2]", ap.statuses.toString());
 
+        //WI-0023 (SQ-BR-024): an Open quotation is voided by any user level, without the rights prompt
+        master.setTransactionStatus("0");
         approver(err("Cancelled"));
         try (MockedConstruction<ActionAuthManager> loAuth = rights("false", "false")) {
-            assertEquals("Cancelled", ap.VoidTransaction("").get("message"));
+            assertEquals("Transaction voided successfully.", ap.VoidTransaction("").get("message"));
         }
     }
 
@@ -181,7 +183,7 @@ public class QuotationApprovalTest extends QuotationTestBase {
     public void statusChangeFailure() throws Exception {
         ap.change = err("Locked");
         try (MockedConstruction<ActionAuthManager> loAuth = rights("true", "true")) {
-            assertEquals("Locked", ap.CancelTransaction("").get("message"));
+            assertEquals("Locked", ap.VoidTransaction("").get("message")); //WI-0023: Cancel needs a reason and a confirmed quotation
         }
     }
 
@@ -215,11 +217,11 @@ public class QuotationApprovalTest extends QuotationTestBase {
             when(m.authTrans(anyString(), anyString())).thenReturn(ok());
         })) {
             assertEquals("matrix", ap.ApproveTransaction("").get("result"));
-            assertEquals("success", ap.ReturnTransaction("").get("result"));
+            assertEquals("matrix", ap.PostTransaction("").get("result")); //WI-0023: Return is no longer used
             verify(loCheck.constructed().get(0)).authTrans("PQ", "U001");
             verify(loCheck.constructed().get(1), never()).postAuth();
         }
-        assertEquals("[B, I]", ap.statuses.toString());
+        assertEquals("[B, E]", ap.statuses.toString());
         verify(gr, org.mockito.Mockito.times(2)).commitTrans();
 
         ap.change = err("Locked");

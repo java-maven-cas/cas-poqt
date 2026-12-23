@@ -2,9 +2,13 @@ package ph.com.guanzongroup.cas.poqt.validator;
 
 import java.sql.SQLException;
 import java.text.SimpleDateFormat;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Date;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import ph.com.guanzongroup.appdriver.base.GRiderCAS;
@@ -23,6 +27,11 @@ import ph.com.guanzongroup.cas.poqt.utility.Results;
  * _Vehicle, _Monarch, _Appliances, _LP); they were identical, so they are this
  * one class. An industry with different rules extends it and overrides a hook;
  * map it in {@link QuotationValidators}.</p>
+ *
+ * <p>
+ * WI-0022 (Internal Request workbook): status changes follow
+ * {@link QuotationRequestStatusRules}; saving and confirming check the dates
+ * (IR-BR-003, IR-BR-004) and the items (IR-BR-006 to IR-BR-010).</p>
  */
 public class POQuotationRequestValidator implements GValidator {
 
@@ -63,7 +72,7 @@ public class POQuotationRequestValidator implements GValidator {
 
     @Override
     public final JSONObject validate() {
-        JSONObject loJSON = QuotationStatusRules.validateStatusChange(poMaster.getTransactionStatus(), psTranStat);
+        JSONObject loJSON = QuotationRequestStatusRules.validateStatusChange(poMaster.getTransactionStatus(), psTranStat);
         if (!Results.isSuccess(loJSON)) {
             return loJSON;
         }
@@ -93,6 +102,10 @@ public class POQuotationRequestValidator implements GValidator {
         if (isEmpty(poMaster.getCategoryLevel2())) {
             return Results.error("Category is not set.");
         }
+        //WI-0022 (IR-BR-002): required before saving or confirming
+        if (isEmpty(poMaster.getInventoryTypeId())) {
+            return Results.error("Inventory type is not set.");
+        }
         if (isEmpty(poMaster.getDestination())) {
             return Results.error("Destination is not set.");
         }
@@ -108,12 +121,88 @@ public class POQuotationRequestValidator implements GValidator {
         if (isEmpty(poMaster.getTransactionStatus())) {
             return Results.error("Transaction Status is not set.");
         }
+
+        JSONObject loJSON = validateDates(ldTransact);
+        if (!Results.isSuccess(loJSON)) {
+            return loJSON;
+        }
+        return validateItems();
+    }
+
+    /**
+     * Rules for the other statuses. Confirming, and an encoder's submitting
+     * for approval, check the same details as saving (IR-FR-008); cancel, void
+     * and post have no rule of their own here.
+     *
+     * <p>
+     * WI-0022 owner decision 2026-12-22: the request does not use the
+     * authorization matrix. An encoder-level user submits the request for
+     * approval ('A'); a supervisor-level user or higher confirms it, or
+     * approves / disapproves a submitted one (checked in the controller).</p>
+     */
+    protected JSONObject validateOther(String fsStatus) throws SQLException {
+        if (POQuotationRequestStatus.CONFIRMED.equals(fsStatus)
+                || POQuotationRequestStatus.FOR_APPROVAL.equals(fsStatus)) {
+            return validateNew();
+        }
+        return Results.success();
+    }
+    /** IR-BR-003 (no future date) and IR-BR-004 (expected purchase date). */
+    private JSONObject validateDates(Date fdTransact) throws SQLException {
+        if (poGRider == null) {
+            return Results.error("Application driver is not set.");
+        }
+        LocalDate ldTransact = toLocalDate(fdTransact);
+        LocalDate ldServer = toLocalDate(poGRider.getServerDate());
+        if (ldServer != null && ldTransact.isAfter(ldServer)) {
+            return Results.error("Future transaction dates are not allowed.");
+        }
+        Date ldExpected = poMaster.getExpectedPurchaseDate();
+        if (ldExpected != null && !NULL_DATE.equals(new SimpleDateFormat("yyyy-MM-dd").format(ldExpected))
+                && toLocalDate(ldExpected).isBefore(ldTransact)) {
+            return Results.error("The expected purchase date cannot be earlier than the transaction date.");
+        }
         return Results.success();
     }
 
-    /** Rules for confirm, approve, post, cancel and void. Default: none. */
-    protected JSONObject validateOther(String fsStatus) throws SQLException {
+    /** IR-BR-006 to IR-BR-010: the lines still in the request. */
+    private JSONObject validateItems() {
+        Set<String> laStock = new HashSet<>();
+        int lnRow = 0;
+        for (Model_PO_Quotation_Request_Detail loDetail : paDetail) {
+            if (POQuotationRequestStatus.Reverse.EXCLUDE.equals(loDetail.getValue("cReversex"))) {
+                continue;
+            }
+            lnRow++;
+            String lsStock = loDetail.getStockId();
+            if (isEmpty(lsStock)) {
+                return Results.error("The item at row " + lnRow + " is not in the stock master.");
+            }
+            if (!laStock.add(lsStock)) {
+                return Results.error("The item at row " + lnRow + " is already in the request.");
+            }
+            double lnQuantity = loDetail.getQuantity();
+            if (lnQuantity <= 0 || lnQuantity != Math.floor(lnQuantity)) {
+                return Results.error("The quantity at row " + lnRow + " must be a whole number greater than zero.");
+            }
+            if (loDetail.getUnitPrice() < 0) {
+                return Results.error("The estimated unit price at row " + lnRow + " cannot be negative.");
+            }
+        }
+        if (lnRow == 0) {
+            return Results.error("Please add at least one item to the request.");
+        }
         return Results.success();
+    }
+
+    private static LocalDate toLocalDate(Date fdDate) {
+        if (fdDate == null) {
+            return null;
+        }
+        if (fdDate instanceof java.sql.Date) {
+            return ((java.sql.Date) fdDate).toLocalDate();
+        }
+        return fdDate.toInstant().atZone(ZoneId.systemDefault()).toLocalDate();
     }
 
     protected static boolean isEmpty(String fsValue) {

@@ -1366,3 +1366,9 @@ HBox.screen-footer {
 }
 .table-view .column-header-background .column-header { -fx-pref-height: 26; -fx-min-height: 26; }
 .table-row-cell { -fx-cell-size: 24px; }
+/* WI-0022: aging alert on the request screens */
+.overdue-flag {
+    -fx-text-fill: #C62828;
+    -fx-font-weight: bold;
+    -fx-font-size: 13px;
+}

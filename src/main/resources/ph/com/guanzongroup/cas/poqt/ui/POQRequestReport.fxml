@@ -112,6 +112,8 @@
                                        </font>
                                     </Label>
                                     <ComboBox fx:id="cmbStatus" prefWidth="140.0" GridPane.columnIndex="17" GridPane.rowIndex="2"/>
+                                    <Label text="Report" GridPane.columnIndex="15"/>
+                                    <ComboBox fx:id="cmbReport" prefWidth="160.0" GridPane.columnIndex="17" GridPane.columnSpan="2"/>
                                             </children>
                                         </GridPane>
                                     </children>

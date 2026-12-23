@@ -493,8 +493,14 @@ public class POQuotation_EntryController implements Initializable, ScreenInterfa
                     case "btnVoid":
                         poJSON = new JSONObject();
                         if (ShowMessageFX.YesNo(null, pxeModuleName, "Are you sure you want to void transaction?") == true) {
-                            if (POQuotationStatus.CONFIRMED.equals(poController.POQuotation().Master().getTransactionStatus())) {
-                                poJSON = ScreenSignals.changed(poController.POQuotation().CancelTransaction(""));
+                            String lsQuoteStatus = poController.POQuotation().Master().getTransactionStatus();
+                            if (POQuotationStatus.CONFIRMED.equals(lsQuoteStatus) || POQuotationStatus.APPROVED.equals(lsQuoteStatus)) {
+                                //WI-0023 (SQ-BR-024): a confirmed or selected quotation is cancelled, with the reason
+                                String lsReason = ShowMessageFX.InputText("Reason for the cancellation:", pxeModuleName, null);
+                                if (lsReason == null || lsReason.trim().isEmpty()) {
+                                    return;
+                                }
+                                poJSON = ScreenSignals.changed(poController.POQuotation().CancelTransaction(lsReason));
                             } else {
                                 poJSON = ScreenSignals.changed(poController.POQuotation().VoidTransaction(""));
                             }
@@ -1544,7 +1550,7 @@ public class POQuotation_EntryController implements Initializable, ScreenInterfa
             boolean lbShow = (JFXUtil.isObjectEqualTo(pnEditMode, EditMode.UPDATE, EditMode.ADDNEW));
             JFXUtil.setDisabled(!lbShow, dpTransactionDate);
 
-            JFXUtil.setStatusValue(lblStatus, POQuotationStatus.class, pnEditMode == EditMode.UNKNOWN ? "-1" : poController.POQuotation().Master().getTransactionStatus());
+            JFXUtil.setStatusValue(lblStatus, POQuotationStatus.Display.class, pnEditMode == EditMode.UNKNOWN ? "-1" : poController.POQuotation().Master().getTransactionStatus());
             poController.POQuotation().computeFields();
 
             tfTransactionNo.setText(poController.POQuotation().Master().getTransactionNo());
@@ -1599,6 +1605,15 @@ public class POQuotation_EntryController implements Initializable, ScreenInterfa
 
             poJSON = new JSONObject();
             ModelPOQuotation_Main selected = (ModelPOQuotation_Main) tblViewMainList.getSelectionModel().getSelectedItem();
+            if (selected != null) {
+                //WI-0023 (SQ-BR-006): a request-based quotation is created when the supplier is
+                //invited on the request; it is not started by hand. The list shows only
+                //invitations still without a quotation (saved before slice 2).
+                ShowMessageFX.Warning(null, pxeModuleName, "A quotation of a request is created when the supplier is invited"
+                        + " on the request's Approval screen. To make one for this supplier, untick the supplier there,"
+                        + " save, tick it again and save. Use New without a request for a direct quotation.");
+                return;
+            }
             if (selected != null) {
                 if (!resetTransaction()) {
                     return;
@@ -1879,11 +1894,13 @@ public class POQuotation_EntryController implements Initializable, ScreenInterfa
 
         JFXUtil.setDisabled(fnValue == EditMode.UPDATE, tfCompany, tfBranch, tfSupplier, tfCategory, tfDepartment);
 
-        switch (poController.POQuotation().Master().getTransactionStatus()) {
-            case POQuotationStatus.VOID:
-            case POQuotationStatus.CANCELLED:
-                JFXUtil.setButtonsVisibility(false, btnUpdate);
-                break;
+        //WI-0023 (SQ-BR-016): only an Open quotation is edited; Void (Open) or Cancel (Confirmed / Selected)
+        String lsQuoteStatus = poController.POQuotation().Master().getTransactionStatus();
+        if (!POQuotationStatus.OPEN.equals(lsQuoteStatus)) {
+            JFXUtil.setButtonsVisibility(false, btnUpdate);
+        }
+        if (!JFXUtil.isObjectEqualTo(lsQuoteStatus, POQuotationStatus.OPEN, POQuotationStatus.CONFIRMED, POQuotationStatus.APPROVED)) {
+            JFXUtil.setButtonsVisibility(false, btnVoid);
         }
     }
 

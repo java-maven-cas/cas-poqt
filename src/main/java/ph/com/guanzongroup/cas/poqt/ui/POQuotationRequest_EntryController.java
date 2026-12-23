@@ -58,6 +58,9 @@ import java.text.SimpleDateFormat;
 import java.time.format.DateTimeFormatter;
 import java.util.concurrent.atomic.AtomicReference;
 import javafx.scene.control.CheckBox;
+import javafx.scene.control.ComboBox;
+import javafx.scene.image.ImageView;
+import javafx.scene.layout.StackPane;
 import ph.com.guanzongroup.appdriver.agent.ShowDialogFX;
 import ph.com.guanzongroup.appdriver.base.GRiderCAS;
 import ph.com.guanzongroup.appdriver.constant.UserRight;
@@ -96,6 +99,8 @@ public class POQuotationRequest_EntryController implements Initializable, Screen
     @FXML
     private AnchorPane apMainAnchor, apBrowse, apButton, apTransactionInfo, apMaster, apDetail;
     @FXML
+    private Label lblStockPosition; //WI-0022: the item's stock position and served quantity
+    @FXML
     private Label lblSource, lblStatus;
     @FXML
     private HBox hbButtons, hboxid;
@@ -103,6 +108,8 @@ public class POQuotationRequest_EntryController implements Initializable, Screen
     private Button btnBrowse, btnNew, btnUpdate, btnSearch, btnSave, btnCancel, btnVoid, btnHistory, btnClose;
     @FXML
     private TextField tfTransactionNo, tfReferenceNo, tfDepartment, tfDestination, tfCategory, tfBrand, tfModel, tfBarcode, tfDescription, tfCost, tfQuantity;
+    @FXML
+    private TextField tfInventoryType; //WI-0022 (IR-FR-002)
     @FXML
     private DatePicker dpTransactionDate, dpExpectedDate;
     @FXML
@@ -113,6 +120,22 @@ public class POQuotationRequest_EntryController implements Initializable, Screen
     private TableView tblViewTransDetails;
     @FXML
     private TableColumn tblRowNoDetail, tblBarcodeDetail, tblDescriptionDetail, tblCostDetail, tblQuantityDetail, tblTotalDetail;
+    @FXML
+    private TableView tblAttachments; //WI-0022 (IR-SF-017): the Attachments tab
+    @FXML
+    private TableColumn tblRowNoAttachment, tblFileNameAttachment;
+    @FXML
+    private TextField tfAttachmentNo;
+    @FXML
+    private ComboBox cmbAttachmentType;
+    @FXML
+    private StackPane stackPane1;
+    @FXML
+    private ImageView imageView;
+    @FXML
+    private Button btnAddAttachment, btnRemoveAttachment, btnDownloadAttachment, btnArrowLeft, btnArrowRight;
+
+    private RequestAttachmentsPane poAttachments;
 
     @Override
     public void initialize(URL url, ResourceBundle rb) {
@@ -128,6 +151,11 @@ public class POQuotationRequest_EntryController implements Initializable, Screen
         initDatePickers();
         initDetailsGrid();
         initTableOnClick();
+        //WI-0022 (IR-BR-029): files added / removed only while an open request is edited
+        poAttachments = new RequestAttachmentsPane(pxeModuleName, () -> poController.POQuotationRequest(),
+                tblAttachments, tblRowNoAttachment, tblFileNameAttachment, tfAttachmentNo, cmbAttachmentType,
+                stackPane1, imageView, btnAddAttachment, btnRemoveAttachment, btnDownloadAttachment,
+                btnArrowLeft, btnArrowRight);
         clearTextFields();
         pnEditMode = poController.POQuotationRequest().getEditMode();
         initButton(pnEditMode);
@@ -136,6 +164,7 @@ public class POQuotationRequest_EntryController implements Initializable, Screen
                 .action("NEW", btnNew)
                 .action("UPDATE", btnUpdate)
                 .action("VOID", btnVoid)
+                .action("ATTACH", btnAddAttachment, btnRemoveAttachment) //WI-0022
                 .apply();
 
         Platform.runLater(() -> {
@@ -356,6 +385,39 @@ public class POQuotationRequest_EntryController implements Initializable, Screen
         }
     }
 
+    /**
+     * WI-0022 (IR-FR-002): picks the inventory type. Items of another type
+     * cannot stay, so a change removes the stock items, after asking.
+     *
+     * @return false when nothing was picked or the user kept the old type
+     */
+    private boolean searchInventoryType(String fsValue) {
+        try {
+            String lsOld = poController.POQuotationRequest().Master().getInventoryTypeId();
+            poJSON = poController.POQuotationRequest().SearchInventoryType(fsValue, false);
+            if (!JFXUtil.isJSONSuccess(poJSON)) {
+                ShowMessageFX.Warning(null, pxeModuleName, (String) poJSON.get("message"));
+                return false;
+            }
+            String lsNew = poController.POQuotationRequest().Master().getInventoryTypeId();
+            if (!lsNew.equals(lsOld) && lsOld != null && !lsOld.isEmpty()
+                    && poController.POQuotationRequest().getDetailCount() > 0
+                    && poController.POQuotationRequest().checkExistStockInventory()) {
+                if (!ShowMessageFX.YesNo(null, pxeModuleName,
+                        "Are you sure you want to change the inventory type?\nPlease note that doing so will delete all transaction details.\n\nDo you wish to proceed?")) {
+                    poController.POQuotationRequest().Master().setInventoryTypeId(lsOld);
+                    return false;
+                }
+                poController.POQuotationRequest().removeWithInvDetails();
+                loadTableDetail.reload();
+            }
+            return true;
+        } catch (SQLException | GuanzonException ex) {
+            Logger.getLogger(getClass().getName()).log(Level.SEVERE, MiscUtil.getException(ex), ex);
+            ShowMessageFX.Error(null, pxeModuleName, MiscUtil.getException(ex));
+            return false;
+        }
+    }
     public void loadRecordMaster() {
         try {
             boolean lbShow = (JFXUtil.isObjectEqualTo(pnEditMode, EditMode.UPDATE, EditMode.ADDNEW));
@@ -375,6 +437,7 @@ public class POQuotationRequest_EntryController implements Initializable, Screen
             tfDepartment.setText(poController.POQuotationRequest().Master().Department().getDescription());
             tfDestination.setText(poController.POQuotationRequest().Master().Destination().getBranchName());
             tfCategory.setText(poController.POQuotationRequest().Master().Category2().getDescription());
+            tfInventoryType.setText(poController.POQuotationRequest().Master().InventoryType().getDescription());
 
             taRemarks.setText(poController.POQuotationRequest().Master().getRemarks());
 
@@ -411,6 +474,7 @@ public class POQuotationRequest_EntryController implements Initializable, Screen
             tfDescription.setText(poController.POQuotationRequest().Detail(pnDetail).getDescription());
             tfCost.setText(CustomCommonUtil.setIntegerValueToDecimalFormat(poController.POQuotationRequest().Detail(pnDetail).getUnitPrice(), true));
             tfQuantity.setText(CustomCommonUtil.setIntegerValueToDecimalFormat(poController.POQuotationRequest().Detail(pnDetail).getQuantity(), false));
+            RequestItemInfo.show(poController.POQuotationRequest(), pnDetail, lblStockPosition, null);
 
             cbReverse.setSelected(poController.POQuotationRequest().Detail(pnDetail).isReverse());
             JFXUtil.updateCaretPositions(apDetail);
@@ -629,6 +693,11 @@ public class POQuotationRequest_EntryController implements Initializable, Screen
                             ShowMessageFX.Warning(null, pxeModuleName, (String) poJSON.get("message"));
                         }
                         break;
+                    case "tfInventoryType":
+                        if (lsValue.isEmpty()) {
+                            poJSON = poController.POQuotationRequest().Master().setInventoryTypeId("");
+                        }
+                        break;
                     case "tfDepartment":
                         if (lsValue.isEmpty()) {
                             poJSON = poController.POQuotationRequest().Master().setDepartmentId("");
@@ -780,6 +849,14 @@ public class POQuotationRequest_EntryController implements Initializable, Screen
                                 break;
                             } else {
                                 JFXUtil.textFieldMoveNext(dpExpectedDate);
+                            }
+                            loadRecordMaster();
+                            return;
+                        case "tfInventoryType": //WI-0022 (IR-FR-002)
+                            if (searchInventoryType(lsValue)) {
+                                JFXUtil.textFieldMoveNext(tfCategory);
+                            } else {
+                                txtField.setText("");
                             }
                             loadRecordMaster();
                             return;
@@ -978,7 +1055,7 @@ public class POQuotationRequest_EntryController implements Initializable, Screen
 
     public void initTextFields() {
         JFXUtil.setFocusListener(txtArea_Focus, taRemarks);
-        JFXUtil.setFocusListener(txtMaster_Focus, tfReferenceNo, tfDepartment, tfDestination, tfCategory);
+        JFXUtil.setFocusListener(txtMaster_Focus, tfReferenceNo, tfInventoryType, tfDepartment, tfDestination, tfCategory);
         JFXUtil.setFocusListener(txtDetail_Focus, tfBrand, tfModel, tfBarcode, tfDescription, tfCost, tfQuantity);
 
         JFXUtil.setKeyPressedListener(this::txtField_KeyPressed, apBrowse, apMaster, apDetail);
@@ -998,6 +1075,8 @@ public class POQuotationRequest_EntryController implements Initializable, Screen
         JFXUtil.setButtonsVisibility(lbShow3, btnBrowse, btnClose);
 
         JFXUtil.setDisabled(!lbShow, taRemarks, apMaster, apDetail);
+        //WI-0022: the loaded request's attachments; Add / Remove while it is open and edited
+        poAttachments.refresh(lbShow);
     }
 
     public void initDetailsGrid() {
@@ -1018,6 +1097,7 @@ public class POQuotationRequest_EntryController implements Initializable, Screen
     public void clearTextFields() {
         JFXUtil.setValueToNull(previousSearchedTextField, lastFocusedTextField);
         JFXUtil.clearTextFields(apMaster, apDetail, apBrowse);
+        lblStockPosition.setText("");
     }
 
     // =====================================================================
@@ -1048,6 +1128,12 @@ public class POQuotationRequest_EntryController implements Initializable, Screen
 
     private QuotationSuggestions poSuggest;
 
+    /** WI-0022 (all industries): brands of the request's industry; General when not set. */
+    private String industryOrGeneral() {
+        String lsIndustry = poController.POQuotationRequest().Master().getIndustryId();
+        return lsIndustry == null || lsIndustry.isEmpty() ? "09" : lsIndustry;
+    }
+
     /** Items of the request's category (and the row's brand / model when set); none before a category is set. */
     private List<Suggestion> suggestItems(String fsText) throws Exception {
         String lsCategory2 = poController.POQuotationRequest().Master().getCategoryLevel2();
@@ -1056,7 +1142,8 @@ public class POQuotationRequest_EntryController implements Initializable, Screen
         }
         return poSuggest.inventory(fsText, poController.POQuotationRequest().Master().getCategoryCode(), lsCategory2,
                 poController.POQuotationRequest().Detail(pnDetail).getBrandId(),
-                poController.POQuotationRequest().Detail(pnDetail).getModelId());
+                poController.POQuotationRequest().Detail(pnDetail).getModelId(),
+                poController.POQuotationRequest().Master().getInventoryTypeId()); //WI-0022: the request's inventory type
     }
 
     /**
@@ -1071,13 +1158,13 @@ public class POQuotationRequest_EntryController implements Initializable, Screen
         AutoSuggest.attach(tfDepartment, t -> poSuggest.department(t), r -> SuggestPick.pick(tfDepartment, r, false));
         AutoSuggest.attach(tfCategory, t -> poSuggest.category(t, poController.POQuotationRequest().Master().getIndustryId(), true),
                 r -> SuggestPick.pick(tfCategory, r, false));
-        AutoSuggest.attach(tfBrand, t -> poSuggest.brand(t, "09"), r -> SuggestPick.pick(tfBrand, r, false)); //the request's brands: industry 09
+        AutoSuggest.attach(tfBrand, t -> poSuggest.brand(t, industryOrGeneral()), r -> SuggestPick.pick(tfBrand, r, false));
         AutoSuggest.attach(tfModel, t -> poSuggest.model(t, poController.POQuotationRequest().Detail(pnDetail).getBrandId()),
                 r -> SuggestPick.pick(tfModel, r, false));
         AutoSuggest.attach(tfBarcode, this::suggestItems, r -> SuggestPick.pick(tfBarcode, r, true));
         AutoSuggest.attach(tfDescription, this::suggestItems, r -> SuggestPick.pick(tfDescription, r, false));
-        SearchFields.mark(tfBarcode, tfBrand, tfCategory, tfDepartment, tfDescription, tfDestination, tfModel);
-        EnterSearch.on(tfBarcode, tfBrand, tfCategory, tfDepartment, tfDescription, tfDestination, tfModel);
+        SearchFields.mark(tfBarcode, tfBrand, tfCategory, tfInventoryType, tfDepartment, tfDescription, tfDestination, tfModel);
+        EnterSearch.on(tfBarcode, tfBrand, tfCategory, tfInventoryType, tfDepartment, tfDescription, tfDestination, tfModel);
         ScreenShortcuts.tabOutOf(taRemarks);
         ScreenShortcuts.on(apMainAnchor)
                 .add(btnNew, "Shortcut+N")

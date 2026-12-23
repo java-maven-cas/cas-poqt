@@ -145,6 +145,8 @@ public class POQuotation_ApprovalController implements Initializable, ScreenInte
     @FXML
     private Button btnApprove, btnDisapprove, btnHistory, btnReturn, btnRetrieve, btnClose, btnArrowLeft, btnArrowRight;
     @FXML
+    private Button btnCompare; //WI-0023 slice 3: compare and award (SQ-FR-013 to 015)
+    @FXML
     private TabPane tabPane;
     @FXML
     private Tab tabInformation, tabAttachments;
@@ -210,7 +212,7 @@ public class POQuotation_ApprovalController implements Initializable, ScreenInte
         initButton(pnEditMode);
         //user access: hide the buttons of the actions this user may not use
         ScreenAccess.of(oApp, this)
-                .action("APPROVE", btnApprove)
+                .action("APPROVE", btnApprove, btnCompare)
                 .action("DISAPPROVE", btnDisapprove)
                 .action("RETURN", btnReturn)
                 .apply();
@@ -416,10 +418,22 @@ public class POQuotation_ApprovalController implements Initializable, ScreenInte
                             return;
                         }
                         break;
+                    case "btnCompare": //WI-0023 slice 3: a confirmed quotation is selected through the award
+                        if (!QuotationAwardView.show(btnClose.getScene().getWindow(), poController.QuotationAward(),
+                                poController.POQuotation().Master().getTransactionNo(), pxeModuleName)) {
+                            return;
+                        }
+                        //the system monitor refreshes its counts (the award changed several quotations)
+                        poJSON = ScreenSignals.changed(ph.com.guanzongroup.cas.poqt.utility.Results.success());
+                        JFXUtil.disableAllHighlightByColor(tblViewMainList, "#A7C7E7", highlightedRowsMain);
+                        JFXUtil.highlightByKey(tblViewMainList, String.valueOf(pnMain + 1), "#C1E1C1", highlightedRowsMain);
+                        break;
                     case "btnDisapprove":
                         poJSON = new JSONObject();
-                        if (ShowMessageFX.YesNo(null, pxeModuleName, "Are you sure you want to disapprove transaction?") == true) {
-                            poJSON = ScreenSignals.changed(poController.POQuotation().DisApproveTransaction(""));
+                        //WI-0023: disapproving needs the reason (a submitted quotation is voided, a confirmed one cancelled)
+                        String lsReason = ShowMessageFX.InputText("Reason for the disapproval:", pxeModuleName, null);
+                        if (lsReason != null && !lsReason.trim().isEmpty()) {
+                            poJSON = ScreenSignals.changed(poController.POQuotation().DisApproveTransaction(lsReason));
                             if ("error".equals((String) poJSON.get("result"))) {
                                 ShowMessageFX.Warning(null, pxeModuleName, (String) poJSON.get("message"));
                                 return;
@@ -442,7 +456,7 @@ public class POQuotation_ApprovalController implements Initializable, ScreenInte
                         ShowMessageFX.Warning(null, pxeModuleName, "Button with name " + lsButton + " not registered.");
                         break;
                 }
-                if (JFXUtil.isObjectEqualTo(lsButton, "btnApprove", "btnDisapprove","btnReturn")) {
+                if (JFXUtil.isObjectEqualTo(lsButton, "btnApprove", "btnDisapprove", "btnReturn", "btnCompare")) {
                     poController.POQuotation().resetMaster();
                     poController.POQuotation().resetOthers();
                     poController.POQuotation().Detail().clear();
@@ -472,7 +486,8 @@ public class POQuotation_ApprovalController implements Initializable, ScreenInte
 
     public void retrievePOQuotation() {
         poJSON = new JSONObject();
-        poController.POQuotation().setTransactionStatus(POQuotationStatus.APPROVED + POQuotationStatus.CONFIRMED);
+        //WI-0023 (D4): an encoder's submitted quotation (For Approval) is approved here too
+        poController.POQuotation().setTransactionStatus(POQuotationStatus.APPROVED + POQuotationStatus.CONFIRMED + POQuotationStatus.FOR_APPROVAL);
         poJSON = poController.POQuotation().loadPOQuotationList(tfSearchBranch.getText(), tfSearchDepartment.getText(), tfSearchSupplier.getText(), tfSearchCategory.getText(),
                 tfSearchReferenceNo.getText(), true);
         if (!"success".equals((String) poJSON.get("result"))) {
@@ -1217,7 +1232,7 @@ public class POQuotation_ApprovalController implements Initializable, ScreenInte
             boolean lbShow = (JFXUtil.isObjectEqualTo(pnEditMode, EditMode.UPDATE, EditMode.ADDNEW));
             JFXUtil.setDisabled(!lbShow, dpTransactionDate);
 
-            JFXUtil.setStatusValue(lblStatus, POQuotationStatus.class, pnEditMode == EditMode.UNKNOWN ? "-1" : poController.POQuotation().Master().getTransactionStatus());
+            JFXUtil.setStatusValue(lblStatus, POQuotationStatus.Display.class, pnEditMode == EditMode.UNKNOWN ? "-1" : poController.POQuotation().Master().getTransactionStatus());
             poController.POQuotation().computeFields();
 
             tfTransactionNo.setText(poController.POQuotation().Master().getTransactionNo());
@@ -1564,14 +1579,21 @@ public class POQuotation_ApprovalController implements Initializable, ScreenInte
         // Manage visibility and managed state of other buttons
         //Ready
         JFXUtil.setButtonsVisibility(lbShow3, btnHistory, btnApprove, btnDisapprove);
+        JFXUtil.setButtonsVisibility(false, btnCompare);
 
         //Unkown || Ready
         JFXUtil.setDisabled(true, apMaster, apDetail, apAttachments);
         JFXUtil.setButtonsVisibility(lbShow4, btnClose);
-        JFXUtil.setButtonsVisibility(fnValue == EditMode.READY, btnReturn); //always show return for confirm / approve status
+        //WI-0023: Return is no longer used (Disapprove instead)
+        JFXUtil.setButtonsVisibility(false, btnReturn);
         switch (poController.POQuotation().Master().getTransactionStatus()) {
+            case POQuotationStatus.FOR_APPROVAL:
+                JFXUtil.setButtonsVisibility(fnValue == EditMode.READY, btnApprove, btnDisapprove);
+                break;
             case POQuotationStatus.CONFIRMED:
-                JFXUtil.setButtonsVisibility(true, btnApprove, btnDisapprove);
+                //WI-0023 slice 3: selected only through the award
+                JFXUtil.setButtonsVisibility(false, btnApprove);
+                JFXUtil.setButtonsVisibility(fnValue == EditMode.READY, btnCompare, btnDisapprove);
                 break;
             case POQuotationStatus.APPROVED:
                 JFXUtil.setButtonsVisibility(false, btnApprove, btnDisapprove);

@@ -44,6 +44,14 @@ public class QuotationControllers {
         return poQuotation;
     }
 
+    /** WI-0023: compare and award quotations (a new one each call). */
+    public ph.com.guanzongroup.cas.poqt.controller.QuotationAward QuotationAward() {
+        if (!hasDriver("QuotationAward")) {
+            return null;
+        }
+        return new ph.com.guanzongroup.cas.poqt.controller.QuotationAward(poGRider, poLogWrapper);
+    }
+
     private void setUp(ph.com.guanzongroup.appdriver.agent.services.Transaction foTrans) {
         foTrans.setApplicationDriver(poGRider);
         foTrans.setBranchCode(poGRider.getBranchCode());

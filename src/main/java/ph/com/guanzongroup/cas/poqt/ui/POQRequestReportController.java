@@ -95,7 +95,7 @@ public class POQRequestReportController implements Initializable, ScreenInterfac
 
     BooleanProperty disableRowCheckbox = new SimpleBooleanProperty(false);
     JFXUtil.ReloadableTableTask loadTableMain;
-    ObservableList<String> comboboxlist = FXCollections.observableArrayList("ALL", "OPEN", "CONFIRMED", "APPROVED", "POSTED", "RETURNED", "VOID", "CANCELLED");
+    ObservableList<String> comboboxlist = FXCollections.observableArrayList("ALL", "OPEN", "CONFIRMED", "POSTED", "VOID", "CANCELLED"); //WI-0022: no approved / returned status
 
     int pnMain = 0;
     @FXML
@@ -112,6 +112,9 @@ public class POQRequestReportController implements Initializable, ScreenInterfac
     private DatePicker dpDateFrom, dpDateTo;
     @FXML
     private ComboBox cmbStatus;
+    @FXML
+    private ComboBox<String> cmbReport; //WI-0022 (IR-FR-018): register, outstanding, overdue, summary
+    private boolean pbScopeLocked;
     @FXML
     private Button btnPrint, btnRetrieve, btnClose;
     @FXML
@@ -177,6 +180,7 @@ public class POQRequestReportController implements Initializable, ScreenInterfac
                 if (!psIndustryId.equals(System.getProperty("sys.main.industry")) && !psIndustryId.equals(System.getProperty("sys.general.industry"))) {
                     poController.initializeFilter();
                     JFXUtil.setDisabled(true, tfSearchCompany,tfSearchIndustry,tfSearchCategory, tfSearchBranch);
+                    pbScopeLocked = true;
                 }
                 
                 ScreenFooter.showCompany(lblSource, oApp, psCompanyId);
@@ -254,9 +258,17 @@ public class POQRequestReportController implements Initializable, ScreenInterfac
             String lsButton = ((Button) event.getSource()).getId();
             switch (lsButton) {
                 case "btnRetrieve":
+                    if (!RequestOtherReports.isRegister(cmbReport.getValue())) {
+                        showOtherReport();
+                        break;
+                    }
                     loadTableMain.reload();
                     break;
                 case "btnPrint":
+                    if (!RequestOtherReports.isRegister(cmbReport.getValue())) {
+                        showOtherReport();
+                        break;
+                    }
                     poJSON = poController.printReport(rbSummary.isSelected(), psSearchDateFrom, psSearchDateTo);
 //                    if (!JFXUtil.isJSONSuccess(poJSON)) {
 //                        ShowMessageFX.Information(null, pxeModuleName, JFXUtil.getJSONMessage(poJSON));
@@ -565,7 +577,24 @@ public class POQRequestReportController implements Initializable, ScreenInterfac
 
             });
 
+    /** WI-0022: the outstanding, overdue and branch summary reports open in the report viewer. */
+    private void showOtherReport() {
+        RequestOtherReports.show(oApp, poController, cmbReport.getValue(), lblSource.getText(),
+                psSearchDateFrom, psSearchDateTo, pxeModuleName);
+    }
+
+    /** The register's own options apply to the register only; the other reports have no supplier or company. */
+    private void applyReportChoice() {
+        boolean lbRegister = RequestOtherReports.isRegister(cmbReport.getValue());
+        JFXUtil.setDisabled(!lbRegister, rbSummary, rbDetailed, cmbStatus, tfSearchSupplier);
+        tfSearchCompany.setDisable(pbScopeLocked || !lbRegister);
+        tblViewMainList.setDisable(!lbRegister);
+    }
+
     private void initComboBox() {
+        cmbReport.setItems(FXCollections.observableArrayList(RequestOtherReports.CHOICES));
+        cmbReport.getSelectionModel().select(RequestOtherReports.REGISTER);
+        cmbReport.valueProperty().addListener((obs, oldValue, newValue) -> applyReportChoice());
         JFXUtil.setComboBoxItems(new JFXUtil.Pairs<>(comboboxlist, cmbStatus));
         JFXUtil.setComboBoxActionListener(comboBoxActionListener, cmbStatus);
         JFXUtil.initComboBoxCellDesignColor("#FF8201", cmbStatus);

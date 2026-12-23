@@ -131,6 +131,8 @@ public class RequestTransactionTest extends RequestTestBase {
         assertEquals(EditMode.READY, req.POQuotationRequestList(1).getEditMode());
         verify(gr).executeQuery(contains("NOT IN (SELECT q.sSourceNo FROM PO_Quotation_Master q"));
         verify(gr).executeQuery(contains("a.cTranStat IN ('1', '2')"));
+        //WI-0022 scope: the user's own branch
+        verify(gr).executeQuery(contains("AND a.sBranchCd = 'M001'"));
     }
 
     @Test
@@ -349,36 +351,23 @@ public class RequestTransactionTest extends RequestTestBase {
         }
     }
 
-    /** The saved copy of a returned request, as willSave reopens it. */
-    private POQuotationRequest savedCopy(String fsStock, double fnQty, String fsDescription) throws Exception {
-        POQuotationRequest loCopy = mock(POQuotationRequest.class);
-        Model_PO_Quotation_Request_Master loMaster = model(Model_PO_Quotation_Request_Master.class,
-                "sReferNox", "REF1", "sCategCd2", "0101", "sDestinat", "M001", "sRemarksx", "");
-        when(loCopy.Master()).thenReturn(loMaster);
-        Model_PO_Quotation_Request_Detail loRow = model(Model_PO_Quotation_Request_Detail.class,
-                "sStockIDx", fsStock, "nQuantity", fnQty, "sDescript", fsDescription);
-        when(loCopy.getDetailCount()).thenReturn(1);
-        when(loCopy.Detail(0)).thenReturn(loRow);
-        return loCopy;
+    /** WI-0022 (IR-BR-012): only an open request is edited; a confirmed one only for its suppliers. */
+    @Test
+    public void willSaveOtherStatusesRefused() throws Exception {
+        savableLines();
+        for (String lsStatus : new String[]{POQuotationRequestStatus.FOR_APPROVAL, POQuotationRequestStatus.POSTED,
+            POQuotationRequestStatus.CANCELLED, POQuotationRequestStatus.VOID, "9"}) {
+            master.setTransactionStatus(lsStatus);
+            assertEquals(lsStatus, "Only an open request can be changed.", req.willSave().get("message"));
+        }
     }
 
     @Test
-    public void returnedRequestNeedsAChange() throws Exception {
-        master.setTransactionStatus(POQuotationRequestStatus.RETURNED);
-        savableLines();
-        req.line("sStockIDx", "", "sDescript", ""); //the empty last row
-        POQuotationRequest loCopy = savedCopy("S1", 2.0, "Pen");
-        try (MockedConstruction<QuotationControllers> loCtl = mockConstruction(QuotationControllers.class,
-                (m, c) -> when(m.POQuotationRequest()).thenReturn(loCopy))) {
-            assertEquals("No update has been made.", req.willSave().get("message"));
-        }
-        //a changed quantity: saving goes on (authority checked for a returned request)
-        POQuotationRequest loChanged = savedCopy("S1", 5.0, "Pen");
-        try (MockedConstruction<QuotationControllers> loCtl = mockConstruction(QuotationControllers.class,
-                (m, c) -> when(m.POQuotationRequest()).thenReturn(loChanged));
-                MockedConstruction<ActionAuthManager> loAuth = mockConstruction(ActionAuthManager.class,
-                        (m, c) -> when(m.isAuthorized()).thenReturn(json("result", "true")))) {
-            assertEquals("success", req.willSave().get("result"));
+    public void saveConfirmedSkipsTheRequestRules() throws Exception {
+        master.setTransactionStatus(POQuotationRequestStatus.CONFIRMED);
+        try (MockedStatic<QuotationValidators> loFactory = mockStatic(QuotationValidators.class)) {
+            assertEquals("success", req.save().get("result"));
+            loFactory.verifyNoInteractions();
         }
     }
 
@@ -423,6 +412,17 @@ public class RequestTransactionTest extends RequestTestBase {
         assertEquals("error", req.initFields().get("result"));
     }
 
+    /** WI-0022: other industries start from the user's department and branch. */
+    @Test
+    public void initFieldsOtherIndustry() throws Exception {
+        req.psIndustryId = "01";
+        when(gr.getDepartment()).thenReturn("015");
+        assertEquals("success", req.initFields().get("result"));
+        assertEquals("01", master.getIndustryId());
+        assertEquals("015", master.getDepartmentId());
+        assertEquals("M001", master.getDestination());
+    }
+
     @Test
     public void initSql() {
         req.initSQL();
@@ -433,11 +433,13 @@ public class RequestTransactionTest extends RequestTestBase {
     public void statusNames() {
         assertEquals("Open", req.getStatus("0"));
         assertEquals("Confirmed", req.getStatus("1"));
-        assertEquals("Approved", req.getStatus("2"));
+        assertEquals("Posted", req.getStatus("2"));
         assertEquals("Cancelled", req.getStatus("3"));
         assertEquals("Void", req.getStatus("4"));
-        assertEquals("Posted", req.getStatus("5"));
-        assertEquals("Returned", req.getStatus("9"));
+        assertEquals("For Approval", req.getStatus("A"));
+        //WI-0022: the old 5 (posted) and 9 (returned) are no status any more
+        assertEquals("Unknown", req.getStatus("5"));
+        assertEquals("Unknown", req.getStatus("9"));
         assertEquals("Unknown", req.getStatus("7"));
         assertEquals("Unknown", req.getStatus(""));
     }

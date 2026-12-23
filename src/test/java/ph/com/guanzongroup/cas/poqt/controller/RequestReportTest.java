@@ -94,7 +94,7 @@ public class RequestReportTest extends RequestTestBase {
 
     private Model_PO_Quotation_Request_Supplier exportable() throws Exception {
         master.setValue("sPrepared", "enc:U0000000001");
-        master.setTransactionStatus(POQuotationRequestStatus.APPROVED);
+        master.setTransactionStatus(POQuotationRequestStatus.CONFIRMED); //WI-0022: confirmed = approved
         master.setExpectedPurchaseDate(java.sql.Date.valueOf("2026-12-01"));
         master.Department().setValue("sDeptName", "Procurement");
         master.Destination().setValue("sBranchNm", "Main Office");
@@ -212,9 +212,9 @@ public class RequestReportTest extends RequestTestBase {
         while (loRows.next()) {
             loNames.append(loRows.getString(1)).append(',');
         }
-        //the in-memory row set lists inserted rows last-first; a letter is a pending status (A = 1, B = 2, ...),
-        //"F" (6) is no status and stays
-        assertEquals("RETURNED,F,POSTED,VOID,CANCELLED,APPROVED,CONFIRMED,RETURNED,APPROVED,VOID,CANCELLED,POSTED,CONFIRMED,OPEN,-,",
+        //the in-memory row set lists inserted rows last-first; a letter is a pending status (A = 1, B = 2, ...);
+        //WI-0022 codes: 2 is POSTED, and the old 5 / 9 (and E / I) are no status any more and stay as stored
+        assertEquals("I,F,E,VOID,CANCELLED,POSTED,CONFIRMED,9,POSTED,VOID,CANCELLED,5,CONFIRMED,OPEN,-,",
                 loNames.toString());
     }
 
@@ -239,15 +239,15 @@ public class RequestReportTest extends RequestTestBase {
         req.setSearchDepartment("Proc");
         req.setSearchSupplier("Sup");
         when(gr.executeQuery(anyString())).thenReturn(reportRows());
-        JSONObject loResult = req.loadReport(false, "2026-11-01", "2026-11-30", "APPROVED");
+        JSONObject loResult = req.loadReport(false, "2026-11-01", "2026-11-30", "POSTED");
         assertEquals("success", loResult.get("result"));
         JSONObject loRecord = (JSONObject) ((JSONArray) loResult.get("data")).get(0);
-        assertEquals("Approved", loRecord.get("xTranStat"));
+        assertEquals("Posted", loRecord.get("xTranStat"));
         assertEquals(20.0, loRecord.get("xTranTotal"));
         List<?> laReport = req.getReport();
         assertEquals(1, laReport.size());
         POQuotationRequest.TransactionDetail loLine = (POQuotationRequest.TransactionDetail) laReport.get(0);
-        assertEquals("Approved", loLine.getsStatus());
+        assertEquals("Posted", loLine.getsStatus());
         assertEquals(Integer.valueOf(1), loLine.getnRowNo());
         assertEquals("Pen", loLine.getsItem());
         assertEquals(20.0, loLine.getnTransTotal(), 0.001);

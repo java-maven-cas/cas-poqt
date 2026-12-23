@@ -24,7 +24,7 @@ public class QuotationScreensTest {
     public void everyScreenHasItsFxml() {
         QuotationScreens screens = new QuotationScreens();
         assertEquals("cas-poqt", screens.getModule());
-        assertEquals(10, screens.getScreens().size());
+        assertEquals(11, screens.getScreens().size()); //WI-0023 slice 5: the quotation reports
         for (ScreenEntry entry : screens.getScreens()) {
             assertNotNull(entry.getFxml(), QuotationScreens.class.getResource(entry.getFxml()));
         }

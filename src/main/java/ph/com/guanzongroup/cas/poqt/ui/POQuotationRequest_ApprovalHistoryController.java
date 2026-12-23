@@ -575,7 +575,7 @@ public class POQuotationRequest_ApprovalHistoryController implements Initializab
                         supplier_data.clear();
                         try {
                             if ((pnEditMode == EditMode.ADDNEW || pnEditMode == EditMode.UPDATE)
-                                    && poController.POQuotationRequest().Master().getTransactionStatus() != POQuotationRequestStatus.APPROVED) {
+                                    && poController.POQuotationRequest().Master().getTransactionStatus() != POQuotationRequestStatus.CONFIRMED) { //WI-0022: confirmed = approved (identity compare kept as found)
                                 poController.POQuotationRequest().ReloadSupplier();
                             }
                             int lnRowCount = 0;
@@ -627,7 +627,7 @@ public class POQuotationRequest_ApprovalHistoryController implements Initializab
                         details_data.clear();
                         try {
                             if ((pnEditMode == EditMode.ADDNEW || pnEditMode == EditMode.UPDATE)
-                                    && !poController.POQuotationRequest().Master().getTransactionStatus().equals(POQuotationRequestStatus.APPROVED)) {
+                                    && !poController.POQuotationRequest().Master().getTransactionStatus().equals(POQuotationRequestStatus.CONFIRMED)) {
                                 poController.POQuotationRequest().ReloadDetail();
                             }
                             String lsBarcode = "";

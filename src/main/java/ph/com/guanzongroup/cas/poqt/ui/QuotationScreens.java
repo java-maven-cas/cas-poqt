@@ -48,11 +48,11 @@ public class QuotationScreens implements ScreenProvider {
         return Arrays.asList(
                 //PO Quotation Request
                 screen(POQuotationRequest_EntryController.class, "POQuotationRequest_Entry")
-                        .withActions(NEW, UPDATE, VOID),
+                        .withActions(NEW, UPDATE, VOID, ATTACH), //WI-0022: attachments (IR-BR-029)
                 screen(POQuotationRequest_ConfirmationController.class, "POQuotationRequest_Confirmation")
-                        .withActions(UPDATE, CONFIRM, VOID, RETURN),
+                        .withActions(UPDATE, CONFIRM, VOID, ATTACH), //WI-0022: no return; attachments
                 screen(POQuotationRequest_ApprovalController.class, "POQuotationRequest_Approval")
-                        .withActions(UPDATE, APPROVE, DISAPPROVE, RETURN, EXPORT),
+                        .withActions(UPDATE, APPROVE, DISAPPROVE, EXPORT), //WI-0022: no return
                 screen(POQuotationRequest_HistoryController.class, "POQuotationRequest_History"),
                 screen(POQuotationRequest_ApprovalHistoryController.class, "POQuotationRequest_ApprovalHistory")
                         .withActions(EXPORT),
@@ -63,9 +63,13 @@ public class QuotationScreens implements ScreenProvider {
                         .withActions(UPDATE, CONFIRM, VOID, RETURN, ATTACH),
                 screen(POQuotation_ApprovalController.class, "POQuotation_Approval")
                         .withActions(APPROVE, DISAPPROVE, RETURN),
-                screen(POQuotation_HistoryController.class, "POQuotation_History"),
+                screen(POQuotation_HistoryController.class, "POQuotation_History")
+                        .withActions(PRINT), //WI-0023 slice 5: the quotation printout
                 //report of the quotation requests
                 screen(POQRequestReportController.class, "POQRequestReport")
+                        .withActions(PRINT),
+                //WI-0023 slice 5: the quotation reports (menu row: docs/deploy/WI-0023-01-quotation-report-menu.sql)
+                screen(POQuotationReportController.class, "POQuotationReport")
                         .withActions(PRINT));
     }
 

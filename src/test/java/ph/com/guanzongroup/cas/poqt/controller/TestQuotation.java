@@ -45,6 +45,22 @@ class TestQuotation extends POQuotation {
         pnEditMode = fnMode;
     }
 
+    void parentless() {
+        pbWthParent = false;
+    }
+
+    boolean withParent() {
+        return pbWthParent;
+    }
+
+    String industry() {
+        return psIndustryId;
+    }
+
+    String category() {
+        return psCategorCd;
+    }
+
     String browseSql() {
         return SQL_BROWSE;
     }

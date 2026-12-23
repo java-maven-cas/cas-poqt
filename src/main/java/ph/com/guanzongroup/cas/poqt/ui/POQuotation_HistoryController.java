@@ -68,6 +68,12 @@ import javafx.util.Pair;
 import ph.com.guanzongroup.appdriver.constant.RecordStatus;
 import ph.com.guanzongroup.cas.poqt.services.QuotationControllers;
 import ph.com.guanzongroup.cas.poqt.status.POQuotationStatus;
+import javax.swing.SwingUtilities;
+import net.sf.jasperreports.engine.JRException;
+import net.sf.jasperreports.engine.JasperPrint;
+import net.sf.jasperreports.view.JasperViewer;
+import ph.com.guanzongroup.appdriver.agent.screen.ScreenAccess;
+import ph.com.guanzongroup.cas.poqt.controller.QuotationPrint;
 
 /**
  *
@@ -121,6 +127,10 @@ public class POQuotation_HistoryController implements Initializable, ScreenInter
     private HBox hbButtons, hboxid;
     @FXML
     private Button btnBrowse, btnHistory, btnClose, btnArrowLeft, btnArrowRight;
+    @FXML
+    private Button btnOrdered; //WI-0023 slice 4: awarded, ordered and remaining (SQ-SF-014)
+    @FXML
+    private Button btnPrint; //WI-0023 slice 5: the quotation printout (SQ-FR-021)
     @FXML
     private TabPane tabPane;
     @FXML
@@ -182,6 +192,10 @@ public class POQuotation_HistoryController implements Initializable, ScreenInter
         pnEditMode = EditMode.UNKNOWN;
         initButton(pnEditMode);
         initScreenConventions();
+        //user access: hide the buttons of the actions this user may not use (keys as in QuotationScreens)
+        ScreenAccess.of(oApp, this)
+                .action("PRINT", btnPrint)
+                .apply();
     }
 
     @Override
@@ -334,6 +348,17 @@ public class POQuotation_HistoryController implements Initializable, ScreenInter
                             ShowMessageFX.Error(MiscUtil.getException(ex), pxeModuleName, null);
                         }
                         break;
+                    case "btnOrdered":
+                        try {
+                            QuotationOrdersView.show(btnClose.getScene().getWindow(), poController.POQuotation().loadOrders());
+                        } catch (SQLException ex) {
+                            Logger.getLogger(getClass().getName()).log(Level.SEVERE, MiscUtil.getException(ex), ex);
+                            ShowMessageFX.Error(MiscUtil.getException(ex), pxeModuleName, null);
+                        }
+                        return;
+                    case "btnPrint":
+                        printQuotation();
+                        return;
                     case "btnArrowRight":
                         slideImage(1);
                         break;
@@ -628,7 +653,7 @@ public class POQuotation_HistoryController implements Initializable, ScreenInter
             boolean lbShow = (JFXUtil.isObjectEqualTo(pnEditMode, EditMode.UPDATE, EditMode.ADDNEW));
             JFXUtil.setDisabled(!lbShow, dpTransactionDate);
 
-            JFXUtil.setStatusValue(lblStatus, POQuotationStatus.class, pnEditMode == EditMode.UNKNOWN ? "-1" : poController.POQuotation().Master().getTransactionStatus());
+            JFXUtil.setStatusValue(lblStatus, POQuotationStatus.Display.class, pnEditMode == EditMode.UNKNOWN ? "-1" : poController.POQuotation().Master().getTransactionStatus());
 
             tfTransactionNo.setText(poController.POQuotation().Master().getTransactionNo());
             String lsTransactionDate = CustomCommonUtil.formatDateToShortString(poController.POQuotation().Master().getTransactionDate());
@@ -805,10 +830,29 @@ public class POQuotation_HistoryController implements Initializable, ScreenInter
         // Manage visibility and managed state of other buttons
         //Ready
         JFXUtil.setButtonsVisibility(lbShow1, btnHistory);
+        //WI-0023 slice 4: what was ordered from a Selected or fully ordered (Posted) quotation
+        String lsStatus = lbShow1 ? poController.POQuotation().Master().getTransactionStatus() : "";
+        JFXUtil.setButtonsVisibility(POQuotationStatus.APPROVED.equals(lsStatus) || POQuotationStatus.POSTED.equals(lsStatus), btnOrdered);
+        JFXUtil.setButtonsVisibility(lbShow1, btnPrint); //WI-0023 slice 5: any status
 
         //Unkown || Ready
         JFXUtil.setButtonsVisibility(lbShow2, btnClose);
         JFXUtil.setDisabled(true, apMaster, apDetail, apAttachments);
+    }
+
+    /** WI-0023 slice 5 (SQ-FR-021, SQ-BR-035): prints the loaded quotation as saved. */
+    private void printQuotation() {
+        if (pnEditMode != EditMode.READY) {
+            ShowMessageFX.Warning(null, pxeModuleName, "Please load a quotation first.");
+            return;
+        }
+        try {
+            JasperPrint loPrint = QuotationPrint.load(oApp, poController.POQuotation().Master().getTransactionNo()).fill();
+            SwingUtilities.invokeLater(() -> JasperViewer.viewReport(loPrint, false));
+        } catch (SQLException | JRException ex) {
+            Logger.getLogger(getClass().getName()).log(Level.SEVERE, MiscUtil.getException(ex), ex);
+            ShowMessageFX.Error(MiscUtil.getException(ex), pxeModuleName, null);
+        }
     }
 
     private void initAttachmentPreviewPane() {
@@ -974,6 +1018,7 @@ public class POQuotation_HistoryController implements Initializable, ScreenInter
         EnterSearch.on(tfSearchBranch, tfSearchCategory, tfSearchDepartment, tfSearchReferenceNo, tfSearchSupplier);
         ScreenShortcuts.tabOutOf(taRemarks);
         ScreenShortcuts.on(apMainAnchor)
-                .add(btnBrowse, "Shortcut+O");
+                .add(btnBrowse, "Shortcut+O")
+                .add(btnPrint, "Shortcut+P");
     }
 }

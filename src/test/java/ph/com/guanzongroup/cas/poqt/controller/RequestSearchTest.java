@@ -140,7 +140,7 @@ public class RequestSearchTest extends RequestTestBase {
     @Test
     public void categoryUsesIndustryFilter() throws Exception {
         CategoryLevel2 loCategory = smart(CategoryLevel2.class);
-        Model_Category_Level2 loModel = model(Model_Category_Level2.class, "sCategrCd", "0102", "sDescript", "Paper");
+        Model_Category_Level2 loModel = model(Model_Category_Level2.class, "sCategrCd", "0102", "sDescript", "Paper", "sInvTypCd", "0002");
         when(loCategory.getModel()).thenReturn(loModel);
         when(loCategory.getSQ_Browse()).thenReturn("SELECT sCategrCd, sDescript FROM Category_Level2");
         try (MockedConstruction<ParamControllers> loParams = params(loCategory);
@@ -149,11 +149,16 @@ public class RequestSearchTest extends RequestTestBase {
                     .thenReturn(json("sCategrCd", "0102"));
             req.SearchCategory("pap", false, false);
             assertEquals("0102", master.getCategoryLevel2());
+            //WI-0022: the category's inventory type is the default, a chosen one is kept
+            assertEquals("0002", master.getInventoryTypeId());
+            master.setInventoryTypeId("0001");
+            req.SearchCategory("pap", false, false);
+            assertEquals("0001", master.getInventoryTypeId());
             req.SearchCategory("pap", false, true);
             assertEquals("Paper", req.getSearchCategory());
             loDialog.verify(() -> ShowDialogFX.Browse(any(GRiderCAS.class),
                     eq("SELECT sCategrCd, sDescript FROM Category_Level2 WHERE cRecdStat = '1' AND (sIndstCdx = '09' OR ISNULL(sIndstCdx))"),
-                    eq("pap"), anyString(), anyString(), anyString(), eq(1)), org.mockito.Mockito.times(2));
+                    eq("pap"), anyString(), anyString(), anyString(), eq(1)), org.mockito.Mockito.times(3));
 
             loDialog.when(() -> ShowDialogFX.Browse(any(GRiderCAS.class), anyString(), anyString(), anyString(), anyString(), anyString(), anyInt()))
                     .thenReturn(null);
@@ -170,7 +175,8 @@ public class RequestSearchTest extends RequestTestBase {
         master.setCategoryLevel2("0101");
         Brand loBrand = smart(Brand.class);
         when(loBrand.getModel()).thenReturn(model(Model_Brand.class, "sBrandIDx", "NEW"));
-        when(loBrand.searchRecord(anyString(), anyBoolean(), eq("09"))).thenReturn(ok());
+        master.setIndustryId("01"); //WI-0022: brands of the request's industry
+        when(loBrand.searchRecord(anyString(), anyBoolean(), eq("01"))).thenReturn(ok());
         try (MockedConstruction<ParamControllers> loParams = params(loBrand)) {
             req.SearchBrand("ne", false, 0);
         }
@@ -203,7 +209,7 @@ public class RequestSearchTest extends RequestTestBase {
     private Inventory inventory(String fsStockId, String fsDescription, Object fnPrice) throws Exception {
         Inventory loInventory = smart(Inventory.class);
         Model_Inventory loModel = model(Model_Inventory.class, "sStockIDx", fsStockId, "sDescript", fsDescription,
-                "sBrandIDx", "B1", "sModelIDx", "M1", "nSelPrice", fnPrice);
+                "sBrandIDx", "B1", "sModelIDx", "M1", "nUnitPrce", fnPrice, "nSelPrice", 999.0);
         when(loInventory.getModel()).thenReturn(loModel);
         when(loInventory.getSQ_Browse()).thenReturn("SELECT a.sStockIDx FROM Inventory a");
         return loInventory;
@@ -238,6 +244,45 @@ public class RequestSearchTest extends RequestTestBase {
         assertEquals("S9", loRow.getStockId());
         assertEquals("Bond Paper", loRow.getDescription());
         assertEquals(150.50, loRow.getUnitPrice(), 0.001);
+    }
+
+    /** WI-0022 (IR-FR-005): the last PO price wins over the item cost; items of the request's inventory type only. */
+    @Test
+    public void inventoryTakesLastPurchasePriceAndType() throws Exception {
+        master.setInventoryTypeId("0002");
+        Model_PO_Quotation_Request_Detail loRow = req.line("sBrandIDx", "", "sModelIDx", "", "sStockIDx", "", "sDescript", "");
+        java.sql.ResultSet loRS = org.mockito.Mockito.mock(java.sql.ResultSet.class);
+        when(loRS.next()).thenReturn(true);
+        when(loRS.getDouble("nUnitPrce")).thenReturn(120.25);
+        when(gr.executeQuery(POQuotationRequest.lastPurchasePriceSQL("S9"))).thenReturn(loRS);
+        try (MockedConstruction<InvControllers> loInv = inv(inventory("S9", "Pen", new java.math.BigDecimal("150.50")));
+                MockedStatic<ShowDialogFX> loDialog = mockStatic(ShowDialogFX.class)) {
+            loDialog.when(() -> ShowDialogFX.Browse(any(GRiderCAS.class), anyString(), anyString(), anyString(), anyString(), anyString(), anyInt()))
+                    .thenReturn(json("sStockIDx", "S9"));
+            req.SearchInventory("pen", false, 0);
+            loDialog.verify(() -> ShowDialogFX.Browse(any(GRiderCAS.class),
+                    eq("SELECT a.sStockIDx FROM Inventory a WHERE  a.sCategCd1 = '0001' AND a.sCategCd2 = '0101'"
+                            + " AND a.sInvTypCd = '0002' GROUP BY a.sStockIDx "),
+                    eq("pen"), anyString(), anyString(), anyString(), eq(1)));
+        }
+        assertEquals(120.25, loRow.getUnitPrice(), 0.001);
+        assertTrue(POQuotationRequest.lastPurchasePriceSQL("S9").contains("b.sStockIDx = 'S9' AND a.cTranStat IN ('1', '2', '5', '6', '7')"));
+    }
+
+    @Test
+    public void inventoryTypeSearch() throws Exception {
+        try (MockedStatic<ShowDialogFX> loDialog = mockStatic(ShowDialogFX.class)) {
+            loDialog.when(() -> ShowDialogFX.Browse(any(GRiderCAS.class), anyString(), anyString(), anyString(), anyString(), anyString(), anyInt()))
+                    .thenReturn(json("sInvTypCd", "0003"));
+            assertEquals("success", req.SearchInventoryType("raw", false).get("result"));
+            assertEquals("0003", master.getInventoryTypeId());
+            loDialog.verify(() -> ShowDialogFX.Browse(any(GRiderCAS.class),
+                    eq("SELECT sInvTypCd, sDescript FROM Inv_Type WHERE cRecdStat = '1'"),
+                    eq("raw"), anyString(), anyString(), anyString(), eq(1)));
+            loDialog.when(() -> ShowDialogFX.Browse(any(GRiderCAS.class), anyString(), anyString(), anyString(), anyString(), anyString(), anyInt()))
+                    .thenReturn(null);
+            assertEquals("No record loaded.", req.SearchInventoryType("x", true).get("message"));
+        }
     }
 
     @Test
