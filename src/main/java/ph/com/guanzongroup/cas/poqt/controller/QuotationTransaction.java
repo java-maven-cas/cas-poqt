@@ -14,6 +14,7 @@ import ph.com.guanzongroup.appdriver.agent.ShowDialogFX;
 import ph.com.guanzongroup.appdriver.agent.ShowMessageFX;
 import ph.com.guanzongroup.appdriver.agent.services.Model;
 import ph.com.guanzongroup.appdriver.agent.services.Transaction;
+import ph.com.guanzongroup.appdriver.base.GRiderCAS;
 import ph.com.guanzongroup.appdriver.base.GuanzonException;
 import ph.com.guanzongroup.appdriver.base.MiscUtil;
 import ph.com.guanzongroup.appdriver.base.SQLUtil;
@@ -202,6 +203,28 @@ public abstract class QuotationTransaction extends Transaction {
         return fsUserID.equals(lsPrepared);
     }
 
+    /**
+     * Records the user's approval in the matrix request. MatrixAuthChecker.authTrans
+     * (appdriver-agent) opens a transaction and returns without closing it when
+     * the approval is saved or was already given, so the next beginTrans failed
+     * with "Guanzon Object Execution Sequence Error" (tester, 2026-12-26). A
+     * transaction it left open is committed on success and rolled back otherwise;
+     * a transaction the caller already had is left to the caller.
+     */
+    static JSONObject authorize(GRiderCAS foApp, MatrixAuthChecker foCheck, String fsAuthType, String fsUserID)
+            throws SQLException, GuanzonException {
+        boolean lbNoTrans = foApp.getGConnection().getConnection().getAutoCommit();
+        JSONObject loJSON = foCheck.authTrans(fsAuthType, fsUserID);
+        if (lbNoTrans && !foApp.getGConnection().getConnection().getAutoCommit()) {
+            if ("success".equalsIgnoreCase((String) loJSON.get("result"))) {
+                foApp.commitTrans();
+            } else {
+                foApp.rollbackTrans();
+            }
+        }
+        return loJSON;
+    }
+
     // =====================================================================
     // Status-change template
     // =====================================================================
@@ -258,7 +281,7 @@ public abstract class QuotationTransaction extends Transaction {
                         String lsAuthType = (String) loMatrix.get("sAuthType");
 
                         //is the current user authorized to approve this?
-                        poJSON = loCheck.authTrans(lsAuthType, poGRider.getUserID());
+                        poJSON = authorize(poGRider, loCheck, lsAuthType, poGRider.getUserID());
                         if (!"success".equalsIgnoreCase((String) poJSON.get("result"))) {
                             //ask an approving officer
                             poJSON = ShowDialogFX.getUserApproval(poGRider);
@@ -267,7 +290,7 @@ public abstract class QuotationTransaction extends Transaction {
                             }
                             String lsUserIDxx = poJSON.get("sUserIDxx").toString();
                             //the approving officer's authority (cas-purchasing checked the current user again)
-                            poJSON = loCheck.authTrans(lsAuthType, lsUserIDxx);
+                            poJSON = authorize(poGRider, loCheck, lsAuthType, lsUserIDxx);
                             if (!"success".equalsIgnoreCase((String) poJSON.get("result"))) {
                                 return poJSON;
                             }
