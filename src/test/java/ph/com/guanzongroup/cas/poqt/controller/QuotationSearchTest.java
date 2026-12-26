@@ -18,8 +18,8 @@ import static ph.com.guanzongroup.cas.poqt.controller.QtKit.model;
 import static ph.com.guanzongroup.cas.poqt.controller.QtKit.ok;
 import static ph.com.guanzongroup.cas.poqt.controller.QtKit.smart;
 
-import org.guanzon.appdriver.agent.ShowDialogFX;
-import org.guanzon.appdriver.base.GRiderCAS;
+import ph.com.guanzongroup.appdriver.agent.ShowDialogFX;
+import ph.com.guanzongroup.appdriver.base.GRiderCAS;
 import ph.com.guanzongroup.cas.clt.controller.AP_Client_Master;
 import ph.com.guanzongroup.cas.clt.model.Model_AP_Client_Master;
 import ph.com.guanzongroup.cas.clt.services.ClientControllers;

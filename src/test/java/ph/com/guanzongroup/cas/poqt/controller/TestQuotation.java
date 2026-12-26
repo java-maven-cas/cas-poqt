@@ -8,10 +8,10 @@ import static ph.com.guanzongroup.cas.poqt.controller.QtKit.smart;
 import java.util.ArrayList;
 import java.util.List;
 import javax.sql.rowset.CachedRowSet;
-import org.guanzon.appdriver.agent.systables.Model_Transaction_Attachment;
-import org.guanzon.appdriver.agent.systables.TransactionAttachment;
-import org.guanzon.appdriver.base.GRiderCAS;
-import org.guanzon.appdriver.constant.EditMode;
+import ph.com.guanzongroup.appdriver.agent.systables.Model_Transaction_Attachment;
+import ph.com.guanzongroup.appdriver.agent.systables.TransactionAttachment;
+import ph.com.guanzongroup.appdriver.base.GRiderCAS;
+import ph.com.guanzongroup.appdriver.constant.EditMode;
 import org.json.simple.JSONObject;
 import ph.com.guanzongroup.cas.poqt.model.Model_PO_Quotation_Detail;
 import ph.com.guanzongroup.cas.poqt.model.Model_PO_Quotation_Master;
@@ -43,6 +43,22 @@ class TestQuotation extends POQuotation {
 
     void mode(int fnMode) {
         pnEditMode = fnMode;
+    }
+
+    void parentless() {
+        pbWthParent = false;
+    }
+
+    boolean withParent() {
+        return pbWthParent;
+    }
+
+    String industry() {
+        return psIndustryId;
+    }
+
+    String category() {
+        return psCategorCd;
     }
 
     String browseSql() {

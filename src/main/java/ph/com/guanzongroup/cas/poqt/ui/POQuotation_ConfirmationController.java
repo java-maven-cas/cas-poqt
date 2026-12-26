@@ -1,13 +1,13 @@
 package ph.com.guanzongroup.cas.poqt.ui;
-import org.guanzon.appdriver.agent.screen.ScreenSignals;
+import ph.com.guanzongroup.appdriver.agent.screen.ScreenSignals;
 import ph.com.guanzongroup.cas.poqt.ui.utility.MonitorPick;
 import ph.com.guanzongroup.cas.poqt.ui.utility.EnterSearch;
 import ph.com.guanzongroup.cas.poqt.ui.utility.ScreenShortcuts;
 import ph.com.guanzongroup.cas.poqt.ui.utility.SearchFields;
-import org.guanzon.appdriver.agent.screen.ScreenFooter;
-import org.guanzon.appdriver.agent.screen.ScreenAccess;
+import ph.com.guanzongroup.appdriver.agent.screen.ScreenFooter;
+import ph.com.guanzongroup.appdriver.agent.screen.ScreenAccess;
 
-import org.guanzon.appdriver.agent.screen.ScreenInterface;
+import ph.com.guanzongroup.appdriver.agent.screen.ScreenInterface;
 import ph.com.guanzongroup.cas.poqt.ui.model.ModelDeliveryAcceptance_Attachment;
 import ph.com.guanzongroup.cas.poqt.ui.model.ModelPOQuotation_Detail;
 import ph.com.guanzongroup.cas.poqt.ui.model.ModelPOQuotation_Main;
@@ -58,13 +58,13 @@ import javafx.scene.layout.HBox;
 import javafx.scene.layout.StackPane;
 import javafx.stage.FileChooser;
 import javafx.util.Duration;
-import org.guanzon.appdriver.agent.ShowMessageFX;
-import org.guanzon.appdriver.base.CommonUtils;
-import org.guanzon.appdriver.base.GRiderCAS;
-import org.guanzon.appdriver.base.GuanzonException;
-import org.guanzon.appdriver.base.MiscUtil;
-import org.guanzon.appdriver.base.SQLUtil;
-import org.guanzon.appdriver.constant.EditMode;
+import ph.com.guanzongroup.appdriver.agent.ShowMessageFX;
+import ph.com.guanzongroup.appdriver.base.CommonUtils;
+import ph.com.guanzongroup.appdriver.base.GRiderCAS;
+import ph.com.guanzongroup.appdriver.base.GuanzonException;
+import ph.com.guanzongroup.appdriver.base.MiscUtil;
+import ph.com.guanzongroup.appdriver.base.SQLUtil;
+import ph.com.guanzongroup.appdriver.constant.EditMode;
 import org.json.simple.JSONObject;
 import org.json.simple.parser.ParseException;
 import java.time.format.DateTimeFormatter;
@@ -81,13 +81,13 @@ import javafx.scene.control.TabPane;
 import javafx.scene.control.TextInputControl;
 import static javafx.scene.input.KeyCode.F3;
 import javafx.stage.Stage;
-import org.guanzon.appdriver.constant.DocumentType;
+import ph.com.guanzongroup.appdriver.constant.DocumentType;
 import javafx.util.Pair;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.rendering.PDFRenderer;
-import org.guanzon.appdriver.agent.ShowDialogFX;
-import org.guanzon.appdriver.constant.RecordStatus;
-import org.guanzon.appdriver.constant.UserRight;
+import ph.com.guanzongroup.appdriver.agent.ShowDialogFX;
+import ph.com.guanzongroup.appdriver.constant.RecordStatus;
+import ph.com.guanzongroup.appdriver.constant.UserRight;
 import ph.com.guanzongroup.cas.poqt.services.QuotationControllers;
 import ph.com.guanzongroup.cas.poqt.status.POQuotationStatus;
 
@@ -465,8 +465,14 @@ public class POQuotation_ConfirmationController implements Initializable, Screen
                     case "btnVoid":
                         poJSON = new JSONObject();
                         if (ShowMessageFX.YesNo(null, pxeModuleName, "Are you sure you want to void transaction?") == true) {
-                            if (POQuotationStatus.CONFIRMED.equals(poController.POQuotation().Master().getTransactionStatus())) {
-                                poJSON = ScreenSignals.changed(poController.POQuotation().CancelTransaction(""));
+                            String lsQuoteStatus = poController.POQuotation().Master().getTransactionStatus();
+                            if (POQuotationStatus.CONFIRMED.equals(lsQuoteStatus) || POQuotationStatus.APPROVED.equals(lsQuoteStatus)) {
+                                //WI-0023 (SQ-BR-024): a confirmed or selected quotation is cancelled, with the reason
+                                String lsReason = ShowMessageFX.InputText("Reason for the cancellation:", pxeModuleName, null);
+                                if (lsReason == null || lsReason.trim().isEmpty()) {
+                                    return;
+                                }
+                                poJSON = ScreenSignals.changed(poController.POQuotation().CancelTransaction(lsReason));
                             } else {
                                 poJSON = ScreenSignals.changed(poController.POQuotation().VoidTransaction(""));
                             }
@@ -625,7 +631,9 @@ public class POQuotation_ConfirmationController implements Initializable, Screen
 
     public void retrievePOQuotation() {
         poJSON = new JSONObject();
-        poController.POQuotation().setTransactionStatus(POQuotationStatus.OPEN + POQuotationStatus.CONFIRMED + POQuotationStatus.RETURNED);
+        //WI-0023: Selected quotations are listed for Cancel; submitted (For Approval) ones to follow them
+        poController.POQuotation().setTransactionStatus(POQuotationStatus.OPEN + POQuotationStatus.FOR_APPROVAL + POQuotationStatus.CONFIRMED
+                + POQuotationStatus.APPROVED + POQuotationStatus.RETURNED);
         poJSON = poController.POQuotation().loadPOQuotationList(tfSearchBranch.getText(), tfSearchDepartment.getText(), tfSearchSupplier.getText(), tfSearchCategory.getText(),
                 tfSearchReferenceNo.getText(), false);
         if (!"success".equals((String) poJSON.get("result"))) {
@@ -1396,7 +1404,7 @@ public class POQuotation_ConfirmationController implements Initializable, Screen
             boolean lbShow = (JFXUtil.isObjectEqualTo(pnEditMode, EditMode.UPDATE, EditMode.ADDNEW));
             JFXUtil.setDisabled(!lbShow, dpTransactionDate);
 
-            JFXUtil.setStatusValue(lblStatus, POQuotationStatus.class, pnEditMode == EditMode.UNKNOWN ? "-1" : poController.POQuotation().Master().getTransactionStatus());
+            JFXUtil.setStatusValue(lblStatus, POQuotationStatus.Display.class, pnEditMode == EditMode.UNKNOWN ? "-1" : poController.POQuotation().Master().getTransactionStatus());
 
             poController.POQuotation().computeFields();
 
@@ -1775,12 +1783,15 @@ public class POQuotation_ConfirmationController implements Initializable, Screen
         } catch (Exception e) {
         }
         switch (poController.POQuotation().Master().getTransactionStatus()) {
-            case POQuotationStatus.CONFIRMED:
-                JFXUtil.setButtonsVisibility(false, btnConfirm);
+            case POQuotationStatus.OPEN:
                 break;
+            case POQuotationStatus.CONFIRMED:
             case POQuotationStatus.APPROVED:
-            case POQuotationStatus.VOID:
-            case POQuotationStatus.CANCELLED:
+                //WI-0023: read-only (SQ-BR-017); the Void button cancels it, with a reason
+                JFXUtil.setButtonsVisibility(false, btnConfirm, btnUpdate);
+                break;
+            default:
+                //For Approval (waits for a supervisor), Void, Cancelled, Posted
                 JFXUtil.setButtonsVisibility(false, btnConfirm, btnUpdate, btnVoid);
                 break;
         }

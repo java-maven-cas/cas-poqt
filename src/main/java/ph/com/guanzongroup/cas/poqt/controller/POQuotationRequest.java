@@ -48,15 +48,16 @@ import net.sf.jasperreports.export.SimpleXlsxReportConfiguration;
 import net.sf.jasperreports.swing.JRViewer;
 import net.sf.jasperreports.swing.JRViewerToolbar;
 import net.sf.jasperreports.view.JasperViewer;
-import org.guanzon.appdriver.agent.ShowDialogFX;
-import org.guanzon.appdriver.agent.ShowMessageFX;
-import org.guanzon.appdriver.agent.services.Model;
-import org.guanzon.appdriver.base.GuanzonException;
-import org.guanzon.appdriver.base.MiscUtil;
-import org.guanzon.appdriver.base.SQLUtil;
-import org.guanzon.appdriver.constant.EditMode;
-import org.guanzon.appdriver.constant.RecordStatus;
-import org.guanzon.appdriver.iface.GValidator;
+import ph.com.guanzongroup.appdriver.agent.ShowDialogFX;
+import ph.com.guanzongroup.appdriver.agent.ShowMessageFX;
+import ph.com.guanzongroup.appdriver.agent.services.Model;
+import ph.com.guanzongroup.appdriver.agent.systables.TransactionAttachment;
+import ph.com.guanzongroup.appdriver.base.GuanzonException;
+import ph.com.guanzongroup.appdriver.base.MiscUtil;
+import ph.com.guanzongroup.appdriver.base.SQLUtil;
+import ph.com.guanzongroup.appdriver.constant.EditMode;
+import ph.com.guanzongroup.appdriver.constant.RecordStatus;
+import ph.com.guanzongroup.appdriver.iface.GValidator;
 import ph.com.guanzongroup.cas.clt.controller.AP_Client_Master;
 import ph.com.guanzongroup.cas.clt.services.ClientControllers;
 import ph.com.guanzongroup.cas.invx.InvTransCons;
@@ -80,6 +81,9 @@ import ph.com.guanzongroup.cas.poqt.model.Model_PO_Quotation_Request_Supplier;
 import ph.com.guanzongroup.cas.poqt.services.QuotationControllers;
 import ph.com.guanzongroup.cas.poqt.services.QuotationModels;
 import ph.com.guanzongroup.cas.poqt.status.POQuotationRequestStatus;
+import ph.com.guanzongroup.cas.poqt.status.POQuotationStatus;
+import ph.com.guanzongroup.cas.poqt.utility.Results;
+import ph.com.guanzongroup.appdriver.constant.UserRight;
 import org.json.simple.JSONArray;
 
 /**
@@ -96,6 +100,9 @@ import org.json.simple.JSONArray;
  */
 public class POQuotationRequest extends QuotationTransaction {
     
+    /** General industry: keeps its procurement defaults in initFields. */
+    private static final String GENERAL_INDUSTRY = "09";
+
     //branch, department, supplier and category filters are in QuotationTransaction
     private String psSearchCompany, psSearchIndustry, psSearchDestination;
     
@@ -121,39 +128,446 @@ public class POQuotationRequest extends QuotationTransaction {
     // =====================================================================
     // Status procedures (QuotationTransaction.changeStatus)
     // =====================================================================
+    // WI-0022 (Internal Request workbook; owner 2026-12-22: no authorization
+    // matrix): a supervisor-level user or higher confirms straight to
+    // CONFIRMED (also their own request); an encoder's Confirm submits the
+    // request for approval ('A'), and a supervisor or higher approves it on the
+    // Approval screen (the preparer may not approve it, IR-BR-015).
+    // Disapproving a submitted request voids it with the approver's remarks
+    // (IR-BR-016).
+    // Void: Open only, any level (IR-BR-018). Cancel: Confirmed only,
+    // supervisor and up, with remarks, not used by a quotation (IR-BR-019).
     public JSONObject ConfirmTransaction(String remarks)
             throws ParseException, SQLException, GuanzonException, CloneNotSupportedException {
+        if (poGRider.getUserLevel() <= UserRight.ENCODER) {
+            //an encoder submits; a supervisor or higher approves it
+            return applyStatus(POQuotationRequestStatus.FOR_APPROVAL, remarks, false,
+                    "The request was submitted for approval.");
+        }
         return changeStatus(POQuotationRequestStatus.CONFIRMED, remarks, "Confirm Transaction", "Transaction confirmed successfully.", false, false);
     }
 
+    /** Approves a request an encoder submitted for approval ('A'). */
     public JSONObject ApproveTransaction(String remarks)
             throws ParseException, SQLException, GuanzonException, CloneNotSupportedException {
-        return changeStatus(POQuotationRequestStatus.APPROVED, remarks, "Approve Transaction", "Transaction approved successfully.", false, false);
+        poJSON = checkPendingConfirmation("approved");
+        if (!"success".equals((String) poJSON.get("result"))) {
+            return poJSON;
+        }
+        //a supervisor or higher approves: the current user, or one who enters their credentials
+        poJSON = seekSupervisor();
+        if (!"success".equals((String) poJSON.get("result"))) {
+            return poJSON;
+        }
+        //IR-BR-015: the preparer does not approve the same request
+        String lsApprover = psApproved == null || psApproved.isEmpty() ? poGRider.getUserID() : psApproved;
+        if (isPreparer(lsApprover)) {
+            psApproved = "";
+            return Results.error("You prepared this request. Another approver has to approve it.");
+        }
+        return changeStatus(POQuotationRequestStatus.CONFIRMED, remarks, "Approve Transaction", "Transaction approved successfully.", false, false);
     }
 
+    /**
+     * IR-BR-021: a request is posted (closed) by the system once approved
+     * supplier quotations serve all its items; it is not posted by hand.
+     */
     public JSONObject PostTransaction(String remarks)
             throws ParseException, SQLException, GuanzonException, CloneNotSupportedException {
+        if (getEditMode() == EditMode.READY) {
+            poJSON = loadServedQuantities();
+            if (!"success".equals((String) poJSON.get("result"))) {
+                return poJSON;
+            }
+            if (!RequestServing.isFullyServed(paServed)) {
+                return Results.error("A request is posted automatically once approved supplier quotations serve all its items.");
+            }
+        }
         return changeStatus(POQuotationRequestStatus.POSTED, remarks, "Post Transaction", "Transaction posted successfully.", false, false);
+    }
+
+    // =====================================================================
+    // Served quantity (IR-BR-020, IR-BR-021, IR-FR-012, IR-FR-014)
+    // =====================================================================
+    /** The served quantities of the loaded request; empty until loaded. */
+    List<RequestServing.Line> paServed = new ArrayList<>();
+
+    /** Loads how much of each item approved supplier quotations have served. */
+    public JSONObject loadServedQuantities() {
+        try {
+            paServed = RequestServing.load(poGRider, Master().getTransactionNo(), SOURCE_CODE, "");
+            return Results.success();
+        } catch (SQLException ex) {
+            Logger.getLogger(getClass().getName()).log(Level.SEVERE, null, ex);
+            paServed = new ArrayList<>();
+            return Results.error(ex.getMessage());
+        }
+    }
+
+    /** The served quantity of a detail row (0 until loadServedQuantities). */
+    public double getServedQuantity(int fnRow) {
+        RequestServing.Line loLine = servedLine(fnRow);
+        return loLine == null ? 0 : loLine.served;
+    }
+
+    /** The quantity of a detail row still to be served. */
+    public double getUnservedQuantity(int fnRow) {
+        RequestServing.Line loLine = servedLine(fnRow);
+        if (loLine != null) {
+            return loLine.unserved();
+        }
+        if (!Detail(fnRow).isReverse()) {
+            return 0;
+        }
+        return Detail(fnRow).getQuantity() == null ? 0 : Detail(fnRow).getQuantity();
+    }
+
+    /**
+     * IR-FR-006: the item's stock position at the request's destination:
+     * "nOnHand", "nOnOrder" (open purchase orders) and "nPending" (other
+     * requests not yet served).
+     */
+    @SuppressWarnings("unchecked")
+    public JSONObject getStockPosition(int fnRow) {
+        String lsStockId = Detail(fnRow).getStockId();
+        if (lsStockId == null || lsStockId.isEmpty()) {
+            return Results.error("Select an item first.");
+        }
+        if (Master().getDestination() == null || Master().getDestination().isEmpty()) {
+            return Results.error("Destination is not set.");
+        }
+        try {
+            ResultSet loRS = poGRider.executeQuery(RequestServing.stockPositionSQL(lsStockId, Master().getDestination(),
+                    Master().getTransactionNo(), SOURCE_CODE));
+            if (loRS == null) {
+                return Results.error("Unable to load the stock position.");
+            }
+            try {
+                if (!loRS.next()) {
+                    return Results.error("Unable to load the stock position.");
+                }
+                JSONObject loJSON = Results.success();
+                loJSON.put("nOnHand", loRS.getDouble("nOnHandxx"));
+                loJSON.put("nOnOrder", loRS.getDouble("nOnOrderx"));
+                loJSON.put("nPending", loRS.getDouble("nPendingx"));
+                return loJSON;
+            } finally {
+                MiscUtil.close(loRS);
+            }
+        } catch (SQLException ex) {
+            Logger.getLogger(getClass().getName()).log(Level.SEVERE, null, ex);
+            return Results.error(ex.getMessage());
+        }
+    }
+
+    private RequestServing.Line servedLine(int fnRow) {
+        int lnEntryNo = Detail(fnRow).getEntryNo();
+        for (RequestServing.Line loLine : paServed) {
+            if (loLine.entryNo == lnEntryNo) {
+                return loLine;
+            }
+        }
+        return null;
+    }
+
+    /**
+     * IR-BR-021 / IR-FR-014: brings the loaded request's status in line with
+     * what approved supplier quotations serve. Called after a supplier
+     * quotation sourced from it changes status.
+     * <ul>
+     * <li>Confirmed and now fully served: posted (status 2);</li>
+     * <li>Posted and no longer fully served (a quotation was cancelled,
+     * voided, disapproved or returned): reopened to Confirmed (owner
+     * 2026-12-22).</li>
+     * </ul>
+     *
+     * @return "success" with "posted" and "reopened" true or false
+     */
+    @SuppressWarnings("unchecked")
+    public JSONObject syncServedStatus() throws SQLException, GuanzonException, CloneNotSupportedException {
+        if (getEditMode() != EditMode.READY) {
+            return Results.error("No transacton was loaded.");
+        }
+        JSONObject loResult = Results.success();
+        loResult.put("posted", false);
+        loResult.put("reopened", false);
+        boolean lbConfirmed = POQuotationRequestStatus.CONFIRMED.equals(Master().getTransactionStatus());
+        boolean lbPosted = POQuotationRequestStatus.POSTED.equals(Master().getTransactionStatus());
+        if (!lbConfirmed && !lbPosted) {
+            return loResult;
+        }
+        poJSON = loadServedQuantities();
+        if (!"success".equals((String) poJSON.get("result"))) {
+            return poJSON;
+        }
+        boolean lbServed = RequestServing.isFullyServed(paServed);
+        if (lbPosted) {
+            if (lbServed) {
+                return loResult;
+            }
+            //a system correction, not a user's Confirm: the status rules (Open or waiting only) do not apply
+            poJSON = statusChange(poMaster.getTable(), Master().getTransactionNo(),
+                    "Reopened: a supplier quotation that served it was cancelled.", POQuotationRequestStatus.CONFIRMED, false);
+            if (!"success".equals((String) poJSON.get("result"))) {
+                return poJSON;
+            }
+            loResult.put("reopened", true);
+            return loResult;
+        }
+        if (!lbServed) {
+            return loResult;
+        }
+        poJSON = isEntryOkay(POQuotationRequestStatus.POSTED);
+        if (!"success".equals((String) poJSON.get("result"))) {
+            return poJSON;
+        }
+        //NOTE: the workbook's poster is "System (automatic)"; the history records the user who approved the quotation
+        poJSON = statusChange(poMaster.getTable(), Master().getTransactionNo(),
+                "Fully served by approved supplier quotations.", POQuotationRequestStatus.POSTED, false);
+        if (!"success".equals((String) poJSON.get("result"))) {
+            return poJSON;
+        }
+        loResult.put("posted", true);
+        return loResult;
     }
 
     public JSONObject VoidTransaction(String remarks)
             throws ParseException, SQLException, GuanzonException, CloneNotSupportedException {
-        return changeStatus(POQuotationRequestStatus.VOID, remarks, "Void Transaction", "Transaction voided successfully.", false, false);
+        if (getEditMode() == EditMode.READY
+                && !POQuotationRequestStatus.OPEN.equals(Master().getTransactionStatus())) {
+            return Results.error("Only an open request can be voided.");
+        }
+        return applyStatus(POQuotationRequestStatus.VOID, remarks, false, "Transaction voided successfully.");
     }
 
     public JSONObject CancelTransaction(String remarks)
             throws ParseException, SQLException, GuanzonException, CloneNotSupportedException {
-        return changeStatus(POQuotationRequestStatus.CANCELLED, remarks, "Cancel Transaction", "Transaction cancelled successfully.", false, false);
+        if (remarks == null || remarks.trim().isEmpty()) {
+            return Results.error("Please enter the reason for the cancellation.");
+        }
+        if (getEditMode() == EditMode.READY && isUsedByQuotation()) {
+            return Results.error("This request was already used by a supplier quotation and can no longer be cancelled.");
+        }
+        return applyStatus(POQuotationRequestStatus.CANCELLED, remarks, true, "Transaction cancelled successfully.");
     }
 
+    /** Disapproves a confirmation waiting for approval: the request is voided. */
     public JSONObject DisApprovedTransaction(String remarks)
             throws ParseException, SQLException, GuanzonException, CloneNotSupportedException {
-        return changeStatus(POQuotationRequestStatus.CANCELLED, remarks, "Disapprove Transaction", "Transaction dis-approved successfully.", false, false);
+        if (remarks == null || remarks.trim().isEmpty()) {
+            return Results.error("Please enter the reason for the disapproval.");
+        }
+        poJSON = checkPendingConfirmation("disapproved");
+        if (!"success".equals((String) poJSON.get("result"))) {
+            return poJSON;
+        }
+        return applyStatus(POQuotationRequestStatus.VOID, remarks, true, "Transaction disapproved successfully.");
     }
 
+    /** No longer used: a request is not returned, it is disapproved (voided). */
     public JSONObject ReturnTransaction(String remarks)
             throws ParseException, SQLException, GuanzonException, CloneNotSupportedException {
-        return changeStatus(POQuotationRequestStatus.RETURNED, remarks, "Return Transaction", "Transaction returned successfully.", false, true);
+        return Results.error("A quotation request can no longer be returned. Disapprove it instead.");
+    }
+
+    //applyStatus and seekSupervisor: QuotationTransaction (shared with the supplier quotation, WI-0023)
+
+    /** The loaded request is a confirmation waiting for approval (pending 'A'). */
+    private JSONObject checkPendingConfirmation(String fsAction) {
+        if (getEditMode() != EditMode.READY) {
+            return Results.error("No transacton was loaded.");
+        }
+        if (!POQuotationRequestStatus.isPendingConfirmation(Master().getTransactionStatus())) {
+            return Results.error("Only a request waiting for approval can be " + fsAction + ".");
+        }
+        return Results.success();
+    }
+
+    /** sPrepared holds the user ID (older rows hold it encrypted). */
+    private boolean isPreparer(String fsUserID) {
+        return isPreparedBy(Master().getPrepared(), fsUserID);
+    }
+
+    /**
+     * IR-BR-019: a supplier quotation sourced from this request that is not
+     * cancelled or void has used it.
+     */
+    // =====================================================================
+    // WI-0023: invited suppliers (D6, D7; SQ-BR-003, SQ-BR-004, SQ-BR-007,
+    // SQ-BR-029, SQ-FR-003)
+    // =====================================================================
+    /**
+     * Compares the supplier rows with what is saved: a row included now that
+     * was not saved, or was saved removed, is a new invitation; a row removed
+     * now that was saved included is a removed invitation.
+     */
+    protected JSONObject invitationChanges(List<Model_PO_Quotation_Request_Supplier> faInvited,
+            List<Model_PO_Quotation_Request_Supplier> faRemoved) throws SQLException {
+        java.util.Map<String, String> laSaved = new java.util.HashMap<>();
+        String lsSQL = "SELECT sSupplier, sCompnyID, cReversex FROM PO_Quotation_Request_Supplier"
+                + " WHERE sTransNox = " + SQLUtil.toSQL(Master().getTransactionNo());
+        ResultSet loRS = poGRider.executeQuery(lsSQL);
+        if (loRS == null) {
+            throw new SQLException("Unable to load the saved suppliers of this request.");
+        }
+        try {
+            while (loRS.next()) {
+                laSaved.put(loRS.getString("sSupplier") + "|" + loRS.getString("sCompnyID"), loRS.getString("cReversex"));
+            }
+        } finally {
+            MiscUtil.close(loRS);
+        }
+        for (Model_PO_Quotation_Request_Supplier loRow : paSuppliers) {
+            if (isBlank(loRow.getSupplierId())) {
+                continue;
+            }
+            String lsSaved = laSaved.get(loRow.getSupplierId() + "|" + loRow.getCompanyId());
+            boolean lbWasIncluded = POQuotationRequestStatus.Reverse.INCLUDE.equals(lsSaved);
+            if (loRow.isReverse() && !lbWasIncluded) {
+                faInvited.add(loRow);
+            } else if (!loRow.isReverse() && lbWasIncluded) {
+                faRemoved.add(loRow);
+            }
+        }
+        return Results.success();
+    }
+
+    /**
+     * D7: a new invitation gets one Open quotation (none when the supplier
+     * already has an active one, SQ-BR-007); a removed invitation voids its
+     * quotation while Open and is refused after (SQ-FR-003). Runs in the
+     * request's save transaction: an error rolls the save back.
+     */
+    @SuppressWarnings("unchecked")
+    protected JSONObject syncInvitedQuotations(List<Model_PO_Quotation_Request_Supplier> faInvited,
+            List<Model_PO_Quotation_Request_Supplier> faRemoved) {
+        try {
+            int lnCreated = 0;
+            int lnVoided = 0;
+            for (Model_PO_Quotation_Request_Supplier loRow : faRemoved) {
+                String[] laActive = findActiveQuotation(loRow.getSupplierId(), loRow.getCompanyId());
+                if (laActive == null) {
+                    continue;
+                }
+                JSONObject loJSON = newQuotation().voidForRemovedInvitation(laActive[0],
+                        "Supplier removed from request " + Master().getTransactionNo() + ".");
+                if (!Results.isSuccess(loJSON)) {
+                    return loJSON;
+                }
+                lnVoided++;
+            }
+            for (Model_PO_Quotation_Request_Supplier loRow : faInvited) {
+                if (findActiveQuotation(loRow.getSupplierId(), loRow.getCompanyId()) != null) {
+                    continue; //one active quotation per supplier
+                }
+                JSONObject loJSON = newQuotation().createFromInvitation(this, loRow);
+                if (!Results.isSuccess(loJSON)) {
+                    return loJSON;
+                }
+                lnCreated++;
+            }
+            JSONObject loResult = Results.success();
+            loResult.put("created", lnCreated);
+            loResult.put("voided", lnVoided);
+            return loResult;
+        } catch (SQLException | GuanzonException | CloneNotSupportedException ex) {
+            Logger.getLogger(getClass().getName()).log(Level.SEVERE, null, ex);
+            return Results.error(MiscUtil.getException(ex));
+        }
+    }
+
+    /** A new supplier quotation controller (with its models). */
+    protected POQuotation newQuotation() {
+        POQuotation loQuotation = new QuotationControllers(poGRider, logwrapr).POQuotation();
+        loQuotation.InitTransaction();
+        return loQuotation;
+    }
+
+    /**
+     * The supplier's quotation for this request that is not cancelled or void:
+     * {sTransNox, cTranStat}, or null.
+     */
+    protected String[] findActiveQuotation(String fsSupplierId, String fsCompanyId) throws SQLException {
+        String lsSQL = "SELECT sTransNox, cTranStat FROM PO_Quotation_Master"
+                + " WHERE sSourceNo = " + SQLUtil.toSQL(Master().getTransactionNo())
+                + " AND sSourceCd = " + SQLUtil.toSQL(SOURCE_CODE)
+                + " AND sSupplier = " + SQLUtil.toSQL(fsSupplierId)
+                + " AND sCompnyID = " + SQLUtil.toSQL(fsCompanyId)
+                + " AND cTranStat NOT IN (" + SQLUtil.toSQL(POQuotationStatus.CANCELLED)
+                + ", " + SQLUtil.toSQL(POQuotationStatus.VOID) + ")"
+                + " ORDER BY sTransNox LIMIT 1";
+        ResultSet loRS = poGRider.executeQuery(lsSQL);
+        if (loRS == null) {
+            throw new SQLException("Unable to check the supplier's quotation.");
+        }
+        try {
+            return loRS.next() ? new String[]{loRS.getString("sTransNox"), loRS.getString("cTranStat")} : null;
+        } finally {
+            MiscUtil.close(loRS);
+        }
+    }
+
+    /**
+     * D6 (SQ-BR-004): marks a saved, included supplier of a Confirmed request
+     * as sent (cSendStat 1). No email is sent: mail is not set up yet.
+     */
+    public JSONObject markSupplierSent(int fnRow) {
+        if (getEditMode() != EditMode.READY) {
+            return Results.error("Save the request first.");
+        }
+        if (!POQuotationRequestStatus.CONFIRMED.equals(Master().getTransactionStatus())) {
+            return Results.error("Only the suppliers of a confirmed request can be marked as sent.");
+        }
+        if (fnRow < 0 || fnRow >= getPOQuotationRequestSupplierCount()) {
+            return Results.error("Select a supplier first.");
+        }
+        Model_PO_Quotation_Request_Supplier loRow = POQuotationRequestSupplierList(fnRow);
+        if (isBlank(loRow.getSupplierId()) || loRow.getEditMode() == EditMode.ADDNEW || !loRow.isReverse()) {
+            return Results.error("Only a saved, invited supplier can be marked as sent.");
+        }
+        if (loRow.isSent()) {
+            return Results.error("This supplier was already marked as sent.");
+        }
+        String lsSQL = "UPDATE PO_Quotation_Request_Supplier SET cSendStat = '1'"
+                + " WHERE sTransNox = " + SQLUtil.toSQL(Master().getTransactionNo())
+                + " AND sSupplier = " + SQLUtil.toSQL(loRow.getSupplierId())
+                + " AND sCompnyID = " + SQLUtil.toSQL(loRow.getCompanyId());
+        try {
+            poGRider.beginTrans("UPDATE", "Mark supplier as sent", SOURCE_CODE, Master().getTransactionNo());
+            if (poGRider.executeQuery(lsSQL, "PO_Quotation_Request_Supplier", poGRider.getBranchCode(), "", "") <= 0) {
+                poGRider.rollbackTrans();
+                return Results.error("Unable to mark the supplier as sent.");
+            }
+            poGRider.commitTrans();
+        } catch (SQLException | GuanzonException ex) {
+            Logger.getLogger(getClass().getName()).log(Level.SEVERE, null, ex);
+            try {
+                poGRider.rollbackTrans();
+            } catch (Exception ex2) {
+                Logger.getLogger(getClass().getName()).log(Level.SEVERE, null, ex2);
+            }
+            return Results.error(MiscUtil.getException(ex));
+        }
+        loRow.isSent(true);
+        return Results.success("The supplier was marked as sent.");
+    }
+
+    protected boolean isUsedByQuotation() throws SQLException {
+        String lsSQL = "SELECT sTransNox FROM PO_Quotation_Master"
+                + " WHERE sSourceNo = " + SQLUtil.toSQL(Master().getTransactionNo())
+                + " AND sSourceCd = " + SQLUtil.toSQL(SOURCE_CODE)
+                + " AND cTranStat NOT IN (" + SQLUtil.toSQL(POQuotationStatus.CANCELLED)
+                + ", " + SQLUtil.toSQL(POQuotationStatus.VOID) + ")"
+                + " LIMIT 1";
+        ResultSet loRS = poGRider.executeQuery(lsSQL);
+        if (loRS == null) {
+            throw new SQLException("Unable to check the quotations of this request.");
+        }
+        try {
+            return loRS.next();
+        } finally {
+            MiscUtil.close(loRS);
+        }
     }
 
     
@@ -356,9 +770,12 @@ public class POQuotationRequest extends QuotationTransaction {
                 if(isSearch){
                     setSearchCategory(object.getModel().getDescription());
                 } else {
-                    System.out.println("Category2 ID: " + object.getModel().getCategoryId());
-                    System.out.println("Description " + object.getModel().getDescription());
                     Master().setCategoryLevel2(object.getModel().getCategoryId());
+                    //WI-0022 (IR-FR-002): the category's inventory type is the default; the user may change it
+                    String lsInvType = object.getModel().getInventoryTypeCode();
+                    if (isBlank(Master().getInventoryTypeId()) && !isBlank(lsInvType)) {
+                        Master().setInventoryTypeId(lsInvType);
+                    }
                 }
             }
         } else {
@@ -386,7 +803,8 @@ public class POQuotationRequest extends QuotationTransaction {
         object.setRecordStatus(RecordStatus.ACTIVE);
 
 //        poJSON = object.searchRecord(value, byCode, Master().getIndustryId());
-        poJSON = object.searchRecord(value, byCode,"09"); //Fix industry code "09" for GENERAL Only
+        //WI-0022 (all industries, owner 2026-12-22): brands of the request's industry; was fixed to "09" (General)
+        poJSON = object.searchRecord(value, byCode, isBlank(Master().getIndustryId()) ? "09" : Master().getIndustryId());
         if ("success".equals((String) poJSON.get("result"))) {
             if (!object.getModel().getBrandId().equals(Detail(row).getBrandId())) {
                 Detail(row).setModelId("");
@@ -456,8 +874,11 @@ public class POQuotationRequest extends QuotationTransaction {
                                             + lsBrand
                                             + lsModel
                                             );
+        //WI-0022 (IR-BR-007, IR-SF-004): only items of the request's inventory type
+        if (!isBlank(Master().getInventoryTypeId())) {
+            lsSQL = lsSQL + " AND a.sInvTypCd = " + SQLUtil.toSQL(Master().getInventoryTypeId());
+        }
         lsSQL = lsSQL + " GROUP BY a.sStockIDx ";
-        System.out.println("Executing SQL: " + lsSQL);
         poJSON = ShowDialogFX.Browse(poGRider,
                 lsSQL,
                 value,
@@ -488,19 +909,9 @@ public class POQuotationRequest extends QuotationTransaction {
                 Detail(row).setBrandId(object.getModel().getBrandId());
                 Detail(row).setModelId(object.getModel().getModelId());
                    
-                if(object.getModel().getSellingPrice() != null){
-                    Detail(row).setUnitPrice(object.getModel().getSellingPrice().doubleValue());
-                } else {
-                    Detail(row).setUnitPrice(0.0000);
-                }
+                //WI-0022 (IR-FR-005, owner 2026-12-22): last purchase price; was the selling price
+                Detail(row).setUnitPrice(lastPurchaseCost(object.getModel().getStockId(), object.getModel().getCost()));
             } 
-            
-            System.out.println("Barcode : " + Detail(row).Inventory().getBarCode());
-            System.out.println("Description : " + Detail(row).Inventory().getDescription());
-            System.out.println("Category : " + Master().Category2().getDescription());
-            System.out.println("Brand : " + Detail(row).Brand().getDescription());
-            System.out.println("Model : " + Detail(row).Model().getDescription());
-            
         } else {
             poJSON = new JSONObject();
             poJSON.put("result", "error");
@@ -537,8 +948,125 @@ public class POQuotationRequest extends QuotationTransaction {
         return poJSON;
     }
     
+    /**
+     * WI-0022 (IR-FR-005, owner 2026-12-22): the estimated unit price of a new
+     * line is the item's unit price on its most recent purchase order (status
+     * Confirmed, Processed, Approved, Posted or Paid); an item never ordered
+     * takes the item master's cost; none: 0. The user may change it while Open.
+     */
+    protected double lastPurchaseCost(String fsStockId, Number fnItemCost) throws SQLException {
+        if (!isBlank(fsStockId)) {
+            ResultSet loRS = poGRider.executeQuery(lastPurchasePriceSQL(fsStockId));
+            try {
+                if (loRS != null && loRS.next()) {
+                    return loRS.getDouble("nUnitPrce");
+                }
+            } finally {
+                if (loRS != null) {
+                    MiscUtil.close(loRS);
+                }
+            }
+        }
+        return fnItemCost == null ? 0.0 : fnItemCost.doubleValue();
+    }
+
+    static String lastPurchasePriceSQL(String fsStockId) {
+        return "SELECT b.nUnitPrce FROM PO_Master a, PO_Detail b"
+                + " WHERE a.sTransNox = b.sTransNox"
+                + " AND b.sStockIDx = " + SQLUtil.toSQL(fsStockId)
+                + " AND a.cTranStat IN ('1', '2', '5', '6', '7')"
+                + " ORDER BY a.dTransact DESC, a.sTransNox DESC LIMIT 1";
+    }
+
+    private List<LinkedQuotation> paLinked = new ArrayList<>();
+
+    /**
+     * WI-0022 (IR-FR-021): loads the supplier quotations made from the loaded
+     * request (every status), one row per included quotation line.
+     */
+    public JSONObject loadLinkedQuotations() {
+        paLinked = new ArrayList<>();
+        if (getEditMode() == EditMode.UNKNOWN || isBlank(Master().getTransactionNo())) {
+            return Results.error("No transacton was loaded.");
+        }
+        try {
+            paLinked = RequestServing.loadLinkedQuotations(poGRider, Master().getTransactionNo(), InvTransCons.PURCHASE_ORDER_QUOTATION_REQUEST);
+            return Results.success();
+        } catch (SQLException ex) {
+            Logger.getLogger(getClass().getName()).log(Level.SEVERE, null, ex);
+            return Results.error(MiscUtil.getException(ex));
+        }
+    }
+
+    public List<LinkedQuotation> getLinkedQuotations() {
+        return paLinked;
+    }
+
+    /**
+     * WI-0022 aging alert (IR-FR-013, IR-SF-015): a confirmed request whose
+     * expected purchase date has passed. A fully served request is posted, so
+     * a confirmed one still has items to serve.
+     */
+    public boolean isOverdue() throws SQLException {
+        if (getEditMode() == EditMode.UNKNOWN
+                || !POQuotationRequestStatus.CONFIRMED.equals(Master().getTransactionStatus())) {
+            return false;
+        }
+        java.util.Date ldExpected = Master().getExpectedPurchaseDate();
+        if (ldExpected == null) {
+            return false;
+        }
+        java.time.LocalDate ldDue = localDate(ldExpected);
+        return ldDue.getYear() > 1900 && ldDue.isBefore(localDate(poGRider.getServerDate()));
+    }
+
+    private static java.time.LocalDate localDate(java.util.Date fdDate) {
+        if (fdDate instanceof java.sql.Date) {
+            return ((java.sql.Date) fdDate).toLocalDate();
+        }
+        return fdDate.toInstant().atZone(java.time.ZoneId.systemDefault()).toLocalDate();
+    }
+
+    /** WI-0022 (IR-FR-002): picks the request's inventory type (active Inv_Type rows). */
+    public JSONObject SearchInventoryType(String value, boolean byCode) throws SQLException, GuanzonException {
+        JSONObject loJSON = ShowDialogFX.Browse(poGRider,
+                "SELECT sInvTypCd, sDescript FROM Inv_Type WHERE cRecdStat = " + SQLUtil.toSQL(RecordStatus.ACTIVE),
+                value,
+                "Code»Description",
+                "sInvTypCd»sDescript",
+                "sInvTypCd»sDescript",
+                byCode ? 0 : 1);
+        if (loJSON == null) {
+            return Results.error("No record loaded.");
+        }
+        String lsInvType = (String) loJSON.get("sInvTypCd");
+        if (!lsInvType.equals(Master().getInventoryTypeId())) {
+            Master().setInventoryTypeId(lsInvType);
+        }
+        return Results.success();
+    }
+
+    static final String SAVED_INVITATION = "A saved supplier cannot be changed. Untick it and add the supplier on a new row.";
+
+    /** A saved supplier row of a confirmed request (WI-0023). */
+    public boolean isSavedInvitation(int fnRow) {
+        if (!POQuotationRequestStatus.CONFIRMED.equals(Master().getTransactionStatus())
+                || fnRow < 0 || fnRow >= getPOQuotationRequestSupplierCount()) {
+            return false;
+        }
+        Model_PO_Quotation_Request_Supplier loRow = POQuotationRequestSupplierList(fnRow);
+        return loRow.getEditMode() != EditMode.ADDNEW && !isBlank(loRow.getSupplierId());
+    }
+
+    private static boolean isBlank(String fsValue) {
+        return fsValue == null || fsValue.trim().isEmpty();
+    }
+
     public JSONObject SearchSupplier(String value, boolean byCode, int row) throws SQLException, GuanzonException {
-        
+        //WI-0023: a saved invitation of a confirmed request has its quotation; it is removed, not changed
+        if (isSavedInvitation(row)) {
+            return Results.error(SAVED_INVITATION);
+        }
         AP_Client_Master object = new ClientControllers(poGRider, logwrapr).APClientMaster();
         object.setRecordStatus(RecordStatus.ACTIVE);
         poJSON = object.searchRecord(value, byCode);
@@ -605,6 +1133,9 @@ public class POQuotationRequest extends QuotationTransaction {
     
     public JSONObject SearchCompany(String value, boolean byCode, int row) throws ExceptionInInitializerError, SQLException, GuanzonException {
         poJSON = new JSONObject();
+        if (isSavedInvitation(row)) {
+            return Results.error(SAVED_INVITATION);
+        }
         
         if(POQuotationRequestSupplierList(row).getSupplierId() == null || "".equals(POQuotationRequestSupplierList(row).getSupplierId())){
             poJSON.put("result", "error");
@@ -781,8 +1312,11 @@ public class POQuotationRequest extends QuotationTransaction {
             }
 
             initSQL();
+            //WI-0022 (IR-BR-024, IR-FR-019; owner 2026-12-22 "keep current scope"): the menu's industry
+            //and category at the user's own branch, as the request search
             String lsSQL = MiscUtil.addCondition(SQL_BROWSE, " a.sIndstCdx = " + SQLUtil.toSQL(psIndustryId)
                     + " AND a.sCategrCd = " + SQLUtil.toSQL(psCategorCd)
+                    + " AND a.sBranchCd = " + SQLUtil.toSQL(poGRider.getBranchCode())
                     + lsBranch
                     + lsDepartment
                     + lsCategory
@@ -1123,9 +1657,68 @@ public class POQuotationRequest extends QuotationTransaction {
         paSuppliers = new ArrayList<>();
         paDetailRemoved = new ArrayList<>();
         paSuppliersRemoved = new ArrayList<>();
+        if (poAttachments != null) {
+            poAttachments.reset();
+        }
         setSearchBranch("");
         setSearchCategory("");
         setSearchDepartment("");
+    }
+
+    // =====================================================================
+    // Attachments (WI-0022: IR-REQ-012, IR-FR-022, IR-BR-029, IR-SF-017)
+    // =====================================================================
+    // Same public names as POQuotation's. Viewable at every status; added,
+    // removed or retyped only while the request is Open and being edited.
+    private RequestAttachments poAttachments;
+
+    /** The attachment list of this request (the tests give their own). */
+    protected RequestAttachments newAttachments() {
+        return new RequestAttachments(this, poGRider);
+    }
+
+    private RequestAttachments attachments() {
+        if (poAttachments == null) {
+            poAttachments = newAttachments();
+        }
+        return poAttachments;
+    }
+
+    /** Loads the request's attachments and downloads the missing files. */
+    public JSONObject loadAttachments() throws SQLException, GuanzonException {
+        return attachments().load();
+    }
+
+    /** Success while attachments may be added or removed (an Open request being edited). */
+    public JSONObject checkAttachmentChange() {
+        return attachments().checkChange();
+    }
+
+    /**
+     * Adds a file already copied to the attachment folder.
+     *
+     * @return its row, or -1 when the request is not Open and being edited
+     */
+    public int addAttachment(String fFileName) throws SQLException, GuanzonException {
+        return attachments().add(fFileName);
+    }
+
+    /** Drops an unsaved row; a saved one becomes inactive. */
+    public JSONObject removeAttachment(int fnRow) throws GuanzonException, SQLException {
+        return attachments().remove(fnRow);
+    }
+
+    /** Sets the document type (DocumentType code) of an attachment. */
+    public JSONObject setAttachmentType(int fnRow, String fsType) {
+        return attachments().setDocumentType(fnRow, fsType);
+    }
+
+    public int getTransactionAttachmentCount() {
+        return attachments().count();
+    }
+
+    public TransactionAttachment TransactionAttachmentList(int row) {
+        return attachments().row(row);
     }
     
     public void setSearchCompany(String searchCompany){ psSearchCompany = searchCompany; }
@@ -1142,71 +1735,26 @@ public class POQuotationRequest extends QuotationTransaction {
             CloneNotSupportedException {
         /*Put system validations and other assignments here*/
         poJSON = new JSONObject();
-        
-        //if current status is Return check changes
-        if(POQuotationRequestStatus.RETURNED.equals(Master().getTransactionStatus())){
-            boolean lbUpdated = false;
-            POQuotationRequest loRecord = new QuotationControllers(poGRider, null).POQuotationRequest();
-            loRecord.InitTransaction();
-            if ("error".equals((String) poJSON.get("result"))) {
-                return poJSON;
-            }
-            loRecord.OpenTransaction(Master().getTransactionNo());
-            if ("error".equals((String) poJSON.get("result"))) {
-                return poJSON;
-            }
-            
-            lbUpdated = loRecord.getDetailCount() == (getDetailCount() - 1);
-            if (lbUpdated) {
-                lbUpdated = loRecord.Master().getReferenceNo().equals(Master().getReferenceNo());
-            }
-            if (lbUpdated) {
-                lbUpdated = loRecord.Master().getCategoryLevel2().equals(Master().getCategoryLevel2());
-            }
-            if (lbUpdated) {
-                lbUpdated = Objects.equals(loRecord.Master().getExpectedPurchaseDate(), Master().getExpectedPurchaseDate());
-            }
-            if (lbUpdated) {
-                lbUpdated = loRecord.Master().getDestination().equals(Master().getDestination());
-            }
-            if (lbUpdated) {
-                lbUpdated = loRecord.Master().getRemarks().equals(Master().getRemarks());
-            }
 
-            if (lbUpdated) {
-                for (int lnCtr = 0; lnCtr <= loRecord.getDetailCount() - 1; lnCtr++) {
-                    lbUpdated = loRecord.Detail(lnCtr).getStockId().equals(Detail(lnCtr).getStockId());
-                    if (lbUpdated) {
-                        lbUpdated = loRecord.Detail(lnCtr).getQuantity().doubleValue() == Detail(lnCtr).getQuantity().doubleValue();
-                    } 
-                    if (lbUpdated) {
-                        lbUpdated = loRecord.Detail(lnCtr).getDescription().equals(Detail(lnCtr).getDescription());
-                    }
-                    if (!lbUpdated) {
-                        break;
-                    }
-                }
-            }
-
-            if (lbUpdated) {
-                poJSON.put("result", "error");
-                poJSON.put("message", "No update has been made.");
-                return poJSON;
-            }
-        
-        }
-        
-        switch(Master().getTransactionStatus()){
+        //WI-0022: only an Open request is edited (IR-BR-012). A confirmed
+        //request is saved only for its supplier list (the Approval screen
+        //locks the header and items), with the user's authority as before;
+        //there is no returned status any more.
+        switch (Master().getTransactionStatus()) {
+            case POQuotationRequestStatus.OPEN:
+                break;
             case POQuotationRequestStatus.CONFIRMED:
-            case POQuotationRequestStatus.RETURNED:
-                //seek for approval
-                poJSON =  seekApproval();
+                poJSON = seekApproval();
                 if (!"success".equals((String) poJSON.get("result"))) {
                     return poJSON;
                 }
-            break;
+                break;
+            default:
+                poJSON.put("result", "error");
+                poJSON.put("message", "Only an open request can be changed.");
+                return poJSON;
         }
-        
+
         if (paDetailRemoved == null) {
             paDetailRemoved = new ArrayList<>();
         }
@@ -1307,7 +1855,14 @@ public class POQuotationRequest extends QuotationTransaction {
             POQuotationRequestSupplierList(lnCtr).setTransactionNo(Master().getTransactionNo());
             POQuotationRequestSupplierList(lnCtr).setEntryNo(lnCtr+1);
         }
-        
+
+        //WI-0022 (IR-FR-022): the changed attachments take the request's number
+        poJSON = attachments().prepare();
+        if (!Results.isSuccess(poJSON)) {
+            return poJSON;
+        }
+
+        poJSON = new JSONObject();
         poJSON.put("result", "success");
         return poJSON;
     }
@@ -1315,6 +1870,10 @@ public class POQuotationRequest extends QuotationTransaction {
     @Override
     public JSONObject save() {
         /*Put saving business rules here*/
+        //a confirmed request saves its supplier list only (see willSave)
+        if (POQuotationRequestStatus.CONFIRMED.equals(Master().getTransactionStatus())) {
+            return Results.success();
+        }
         return isEntryOkay(POQuotationRequestStatus.OPEN);
     }
     
@@ -1322,6 +1881,21 @@ public class POQuotationRequest extends QuotationTransaction {
     public JSONObject saveOthers() {
         /*Only modify this if there are other tables to modify except the master and detail tables*/
         poJSON = new JSONObject();
+        //WI-0023 (D7): which invitations of a Confirmed request are new or removed,
+        //read before the supplier rows are saved
+        List<Model_PO_Quotation_Request_Supplier> laInvited = new ArrayList<>();
+        List<Model_PO_Quotation_Request_Supplier> laRemoved = new ArrayList<>();
+        if (POQuotationRequestStatus.CONFIRMED.equals(Master().getTransactionStatus())) {
+            try {
+                poJSON = invitationChanges(laInvited, laRemoved);
+            } catch (SQLException ex) {
+                Logger.getLogger(getClass().getName()).log(Level.SEVERE, null, ex);
+                poJSON = Results.error(ex.getMessage());
+            }
+            if (!Results.isSuccess(poJSON)) {
+                return poJSON;
+            }
+        }
         try {
             //Save PO Quotation Request Supplier
             for (int lnCtr = 0; lnCtr <= getPOQuotationRequestSupplierCount()- 1; lnCtr++) {
@@ -1337,8 +1911,23 @@ public class POQuotationRequest extends QuotationTransaction {
                 }
             }
         } catch (SQLException | GuanzonException ex) {
+            //NOTE: kept as found; an exception while saving the suppliers is logged, not returned
             Logger.getLogger(getClass().getName()).log(Level.SEVERE, MiscUtil.getException(ex), ex);
         }
+
+        //WI-0023 (D7, SQ-FR-003): the invited suppliers' quotations, in this save's transaction
+        poJSON = syncInvitedQuotations(laInvited, laRemoved);
+        if (!Results.isSuccess(poJSON)) {
+            return poJSON;
+        }
+
+        //WI-0022 (IR-BR-029): upload and save the changed attachments; an error
+        //is returned so the save rolls back (POQuotation swallows it)
+        poJSON = attachments().save();
+        if (!Results.isSuccess(poJSON)) {
+            return poJSON;
+        }
+        poJSON = new JSONObject();
         poJSON.put("result", "success");
         return poJSON;
     }
@@ -1358,9 +1947,16 @@ public class POQuotationRequest extends QuotationTransaction {
             Master().setTransactionDate(poGRider.getServerDate());
             Master().setTransactionStatus(POQuotationRequestStatus.OPEN);
             
-            //TODO Hardcode Default value is for sir jeff
-            Master().setDepartmentId("033"); // Autoset Department of procurement
-            Master().setDestination("M001"); //Autoset Destination of sir jeff
+            //NOTE: General (09) keeps the procurement defaults it had (department
+            //033, destination M001). WI-0022 opens the request to every industry:
+            //the others start from the user's department and branch.
+            if (GENERAL_INDUSTRY.equals(psIndustryId)) {
+                Master().setDepartmentId("033"); // Autoset Department of procurement
+                Master().setDestination("M001"); //Autoset Destination of sir jeff
+            } else {
+                Master().setDepartmentId(poGRider.getDepartment());
+                Master().setDestination(poGRider.getBranchCode());
+            }
             
         } catch (SQLException ex) {
             Logger.getLogger(getClass().getName()).log(Level.SEVERE, MiscUtil.getException(ex), ex);
@@ -1380,7 +1976,8 @@ public class POQuotationRequest extends QuotationTransaction {
         loValidator.setApplicationDriver(poGRider);
         loValidator.setTransactionStatus(status);
         loValidator.setMaster(poMaster);
-//        loValidator.setDetail(paDetail);
+        //WI-0022: the item rules (IR-BR-006 to IR-BR-010) need the lines
+        loValidator.setDetail(new ArrayList<>(paDetail));
 
         poJSON = loValidator.validate();
 
@@ -1454,7 +2051,7 @@ public class POQuotationRequest extends QuotationTransaction {
                     + " FROM Transaction_Status_History a  "
                     + " WHERE a.sTableNme = " + SQLUtil.toSQL(Master().getTable())
                     + " AND a.sSourceNo = " + SQLUtil.toSQL(Master().getTransactionNo())
-                    + " AND a.cRefrStat = " + SQLUtil.toSQL(POQuotationRequestStatus.APPROVED)
+                    + " AND a.cRefrStat = " + SQLUtil.toSQL(POQuotationRequestStatus.CONFIRMED) //WI-0022: the confirmation is the approval
                     + " AND a.cTranStat = '1' ";
         System.out.println("Executing SQL: " + lsSQL);
         ResultSet loRS = poGRider.executeQuery(lsSQL);
@@ -1600,7 +2197,8 @@ public class POQuotationRequest extends QuotationTransaction {
             System.out.println("PREPARED DATE MANUAL QUERY: " + getPreparedDate()); 
             parameters.put("sPreparedBy", "Prepared by : "+ lsPreparedBy + " " + getPreparedDate()); 
             
-            if(Master().getTransactionStatus().equals(POQuotationRequestStatus.APPROVED)){
+            if(Master().getTransactionStatus().equals(POQuotationRequestStatus.CONFIRMED)
+                    || Master().getTransactionStatus().equals(POQuotationRequestStatus.POSTED)){
                 //Update value when approved
                 JSONObject loJSON = getApprover();
                 if("success".equals((String) loJSON.get("result"))){
@@ -1761,10 +2359,8 @@ public class POQuotationRequest extends QuotationTransaction {
                 return  "Cancelled";
             case POQuotationRequestStatus.VOID:
                 return  "Void";
-            case POQuotationRequestStatus.APPROVED:
-                return  "Approved";
-            case POQuotationRequestStatus.RETURNED:
-                return  "Returned";
+            case POQuotationRequestStatus.FOR_APPROVAL:
+                return  "For Approval";
             default:
             case "":
                 return "Unknown";
@@ -1796,12 +2392,6 @@ public class POQuotationRequest extends QuotationTransaction {
                 case POQuotationRequestStatus.VOID:
                     crs.updateString("cRefrStat", "VOID");
                     break;
-                case POQuotationRequestStatus.APPROVED:
-                    crs.updateString("cRefrStat", "APPROVED");
-                    break;
-                case POQuotationRequestStatus.RETURNED:
-                    crs.updateString("cRefrStat", "RETURNED");
-                    break;
                 default:
                     char ch = crs.getString("cRefrStat").charAt(0);
                     String stat = String.valueOf((int) ch - 64);
@@ -1821,12 +2411,6 @@ public class POQuotationRequest extends QuotationTransaction {
                             break;
                         case POQuotationRequestStatus.VOID:
                             crs.updateString("cRefrStat", "VOID");
-                            break;
-                        case POQuotationRequestStatus.APPROVED:
-                            crs.updateString("cRefrStat", "APPROVED");
-                            break;
-                        case POQuotationRequestStatus.RETURNED:
-                            crs.updateString("cRefrStat", "RETURNED");
                             break;
                     }
             }
@@ -2002,14 +2586,8 @@ public class POQuotationRequest extends QuotationTransaction {
             case  "CONFIRMED":
                 fsStatus = POQuotationRequestStatus.CONFIRMED;
                 break;
-            case  "APPROVED":
-                fsStatus = POQuotationRequestStatus.APPROVED;
-                break;
             case  "POSTED":
                 fsStatus = POQuotationRequestStatus.POSTED;
-                break;
-            case  "RETURNED":
-                fsStatus = POQuotationRequestStatus.RETURNED;
                 break;
             case  "VOID":
                 fsStatus = POQuotationRequestStatus.VOID;

@@ -4,15 +4,16 @@ import java.sql.SQLException;
 import java.util.Date;
 import java.util.logging.Level;
 import java.util.logging.Logger;
-import org.guanzon.appdriver.agent.services.Model;
-import org.guanzon.appdriver.base.GuanzonException;
-import org.guanzon.appdriver.base.MiscUtil;
-import org.guanzon.appdriver.constant.EditMode;
+import ph.com.guanzongroup.appdriver.agent.services.Model;
+import ph.com.guanzongroup.appdriver.base.GuanzonException;
+import ph.com.guanzongroup.appdriver.base.MiscUtil;
+import ph.com.guanzongroup.appdriver.constant.EditMode;
 import ph.com.guanzongroup.cas.param.model.Model_Branch;
 import ph.com.guanzongroup.cas.param.model.Model_Category;
 import ph.com.guanzongroup.cas.param.model.Model_Category_Level2;
 import ph.com.guanzongroup.cas.param.model.Model_Department;
 import ph.com.guanzongroup.cas.param.model.Model_Industry;
+import ph.com.guanzongroup.cas.param.model.Model_Inv_Type;
 import ph.com.guanzongroup.cas.param.services.ParamModels;
 import org.json.simple.JSONObject;
 import ph.com.guanzongroup.cas.poqt.status.POQuotationRequestStatus;
@@ -36,6 +37,7 @@ public class Model_PO_Quotation_Request_Master extends Model {
     Model_Department poDepartment;
     Model_Category poCategory;
     Model_Category_Level2 poCategory2;
+    Model_Inv_Type poInvType;
 
     @Override
     public void initialize() {
@@ -110,6 +112,19 @@ public class Model_PO_Quotation_Request_Master extends Model {
 
     public String getCategoryLevel2() {
         return (String) getValue("sCategCd2");
+    }
+
+    /**
+     * WI-0022 (IR-FR-002): the inventory type (Inv_Type.sInvTypCd). The
+     * column was added by WI-0022-03-request-inventory-type.sql; the client's
+     * metadata file must have it too.
+     */
+    public JSONObject setInventoryTypeId(String inventoryTypeId) {
+        return setValue("sInvTypCd", inventoryTypeId);
+    }
+
+    public String getInventoryTypeId() {
+        return (String) getValue("sInvTypCd");
     }
 
     public JSONObject setBranchCode(String branchCode) {
@@ -272,6 +287,13 @@ public class Model_PO_Quotation_Request_Master extends Model {
             poCategory2 = new ParamModels(poGRider).Category2();
         }
         return ModelReferences.load(poCategory2, ModelReferences.text(getValue("sCategCd2")), "Category_Level2", Model_Category_Level2::getCategoryId);
+    }
+
+    public Model_Inv_Type InventoryType() throws GuanzonException, SQLException {
+        if (poInvType == null) {
+            poInvType = new ParamModels(poGRider).InventoryType();
+        }
+        return ModelReferences.load(poInvType, ModelReferences.text(getValue("sInvTypCd")), "Inv_Type", Model_Inv_Type::getInventoryTypeId);
     }
 
     public Model_Department Department() throws GuanzonException, SQLException {

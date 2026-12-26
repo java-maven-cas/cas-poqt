@@ -517,6 +517,14 @@
                                     <Font size="12.0"/>
                                  </font>
                                         </Button>
+                              <Button fx:id="btnCompare" contentDisplay="LEFT" ellipsisString="" mnemonicParsing="false" onAction="#cmdButton_Click" styleClass="button_process" stylesheets="@../css/StyleSheet.css" text="Compare and Award">
+                                 <graphic>
+                                    <FontAwesomeIconView glyphName="BALANCE_SCALE" size="14"/>
+                                 </graphic>
+                                 <font>
+                                    <Font size="12.0"/>
+                                 </font>
+                              </Button>
                               <Button fx:id="btnDisapprove" contentDisplay="LEFT" ellipsisString="" layoutX="390.0" layoutY="15.0" mnemonicParsing="false" onAction="#cmdButton_Click" styleClass="button_process" stylesheets="@../css/StyleSheet.css" text="Disapprove">
                                  <effect>
                                     <Blend/>

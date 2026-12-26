@@ -1,6 +1,6 @@
 package ph.com.guanzongroup.cas.poqt.validator;
 
-import org.guanzon.appdriver.iface.GValidator;
+import ph.com.guanzongroup.appdriver.iface.GValidator;
 
 /**
  * The validator each industry uses (replaces cas-purchasing's

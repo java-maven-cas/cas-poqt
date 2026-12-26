@@ -32,18 +32,18 @@ import java.util.Date;
 import javax.sql.rowset.CachedRowSet;
 import javax.sql.rowset.RowSetMetaDataImpl;
 import javax.sql.rowset.RowSetProvider;
-import org.guanzon.appdriver.agent.ShowDialogFX;
-import org.guanzon.appdriver.agent.systables.SysTableContollers;
-import org.guanzon.appdriver.agent.systables.TransactionAttachment;
-import org.guanzon.appdriver.base.GRiderCAS;
-import org.guanzon.appdriver.base.GuanzonException;
-import org.guanzon.appdriver.base.SQLUtil;
-import org.guanzon.appdriver.base.WebFile;
-import org.guanzon.appdriver.constant.EditMode;
-import org.guanzon.appdriver.constant.RecordStatus;
-import org.guanzon.appdriver.constant.UserRight;
-import org.guanzon.appdriver.iface.GValidator;
-import org.guanzon.appdriver.token.RequestAccess;
+import ph.com.guanzongroup.appdriver.agent.ShowDialogFX;
+import ph.com.guanzongroup.appdriver.agent.systables.SysTableContollers;
+import ph.com.guanzongroup.appdriver.agent.systables.TransactionAttachment;
+import ph.com.guanzongroup.appdriver.base.GRiderCAS;
+import ph.com.guanzongroup.appdriver.base.GuanzonException;
+import ph.com.guanzongroup.appdriver.base.SQLUtil;
+import ph.com.guanzongroup.appdriver.base.WebFile;
+import ph.com.guanzongroup.appdriver.constant.EditMode;
+import ph.com.guanzongroup.appdriver.constant.RecordStatus;
+import ph.com.guanzongroup.appdriver.constant.UserRight;
+import ph.com.guanzongroup.appdriver.iface.GValidator;
+import ph.com.guanzongroup.appdriver.token.RequestAccess;
 import org.json.simple.JSONObject;
 import org.junit.After;
 import org.junit.Before;
@@ -197,6 +197,10 @@ public class QuotationSaveTest extends QuotationTestBase {
         Model_PO_Quotation_Request_Detail loExcluded = model(Model_PO_Quotation_Request_Detail.class, "sStockIDx", "S2", "sDescript", "Ink", "cReversex", "-");
         when(loRequest.Detail(0)).thenReturn(loIncluded);
         when(loRequest.Detail(1)).thenReturn(loExcluded);
+        //WI-0022: what is left to serve
+        when(loRequest.loadServedQuantities()).thenReturn(ok());
+        when(loRequest.getUnservedQuantity(0)).thenReturn(2.0);
+        when(loRequest.getUnservedQuantity(1)).thenReturn(0.0);
         return loRequest;
     }
 
@@ -218,7 +222,25 @@ public class QuotationSaveTest extends QuotationTestBase {
         assertEquals("B2", master.getBranchCode());
         assertEquals("T30", master.getTerm());
         assertEquals("Pen", qt.Detail(0).getDescription());
+        assertEquals(2.0, qt.Detail(0).getQuantity(), 0.001); //WI-0022 (IR-FR-020): the unserved quantity
         assertEquals(2, qt.getDetailCount());
+    }
+
+    /** WI-0022 (IR-FR-020): a fully served item is not copied; a load error stops. */
+    @Test
+    public void populateSkipsServedItems() throws Exception {
+        qt.line();
+        qt.requestSupplier("sTransNox", "RQ1", "sSupplier", "SUP1", "sCompnyID", "C1");
+        when(gr.executeQuery(anyString())).thenReturn(rows());
+        POQuotationRequest loRequest = request(ok());
+        when(loRequest.getUnservedQuantity(0)).thenReturn(0.0);
+        try (MockedConstruction<QuotationControllers> loCtl = mockConstruction(QuotationControllers.class,
+                (m, c) -> when(m.POQuotationRequest()).thenReturn(loRequest))) {
+            qt.populatePOQuotation(0);
+            assertEquals(1, qt.getDetailCount());
+            when(loRequest.loadServedQuantities()).thenReturn(err("Unable to load"));
+            assertEquals("Unable to load", qt.populatePOQuotation(0).get("message"));
+        }
     }
 
     @Test
@@ -534,7 +556,7 @@ public class QuotationSaveTest extends QuotationTestBase {
                 lnNamed++;
             }
         }
-        assertEquals(14, lnNamed); //"6", "F" and "G" are no status
+        assertEquals(17, lnNamed); //WI-0023 (D1): every code gets a name; a letter is FOR APPROVAL
     }
 
     @Test

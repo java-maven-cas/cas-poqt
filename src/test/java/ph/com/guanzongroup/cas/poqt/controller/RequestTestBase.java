@@ -6,8 +6,8 @@ import static org.mockito.Mockito.when;
 import static ph.com.guanzongroup.cas.poqt.controller.QtKit.model;
 
 import java.sql.Timestamp;
-import org.guanzon.appdriver.base.GRiderCAS;
-import org.guanzon.appdriver.constant.EditMode;
+import ph.com.guanzongroup.appdriver.base.GRiderCAS;
+import ph.com.guanzongroup.appdriver.constant.EditMode;
 import org.junit.Before;
 import ph.com.guanzongroup.cas.poqt.model.Model_PO_Quotation_Request_Master;
 import ph.com.guanzongroup.cas.poqt.status.POQuotationRequestStatus;

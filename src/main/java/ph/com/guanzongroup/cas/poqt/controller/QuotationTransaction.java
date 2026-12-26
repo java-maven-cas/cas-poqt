@@ -8,16 +8,19 @@ import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
-import org.guanzon.appdriver.agent.ActionAuthManager;
-import org.guanzon.appdriver.agent.MatrixAuthChecker;
-import org.guanzon.appdriver.agent.ShowDialogFX;
-import org.guanzon.appdriver.agent.ShowMessageFX;
-import org.guanzon.appdriver.agent.services.Model;
-import org.guanzon.appdriver.agent.services.Transaction;
-import org.guanzon.appdriver.base.GuanzonException;
-import org.guanzon.appdriver.base.MiscUtil;
-import org.guanzon.appdriver.base.SQLUtil;
-import org.guanzon.appdriver.constant.EditMode;
+import ph.com.guanzongroup.appdriver.agent.ActionAuthManager;
+import ph.com.guanzongroup.appdriver.agent.MatrixAuthChecker;
+import ph.com.guanzongroup.appdriver.agent.ShowDialogFX;
+import ph.com.guanzongroup.appdriver.agent.ShowMessageFX;
+import ph.com.guanzongroup.appdriver.agent.services.Model;
+import ph.com.guanzongroup.appdriver.agent.services.Transaction;
+import ph.com.guanzongroup.appdriver.base.GRiderCAS;
+import ph.com.guanzongroup.appdriver.base.GuanzonException;
+import ph.com.guanzongroup.appdriver.base.MiscUtil;
+import ph.com.guanzongroup.appdriver.base.SQLUtil;
+import ph.com.guanzongroup.appdriver.constant.EditMode;
+import ph.com.guanzongroup.appdriver.constant.UserRight;
+import ph.com.guanzongroup.cas.poqt.utility.Results;
 import org.json.simple.JSONArray;
 import org.json.simple.JSONObject;
 import org.json.simple.parser.ParseException;
@@ -135,6 +138,94 @@ public abstract class QuotationTransaction extends Transaction {
     }
 
     // =====================================================================
+    // Status changes without the authorization matrix (WI-0022, WI-0023)
+    // =====================================================================
+    /**
+     * Saves a status that needs no approval matrix: the validator runs, a
+     * supervisor-level user is asked for when needed, then the status and its
+     * history are saved.
+     */
+    @SuppressWarnings("unchecked")
+    protected JSONObject applyStatus(String fsStatus, String fsRemarks, boolean fbSupervisor, String fsSuccessMessage)
+            throws SQLException, GuanzonException, CloneNotSupportedException {
+        if (getEditMode() != EditMode.READY) {
+            return Results.error("No transacton was loaded.");
+        }
+        poJSON = isEntryOkay(fsStatus);
+        if (!"success".equals((String) poJSON.get("result"))) {
+            return poJSON;
+        }
+        if (fbSupervisor) {
+            poJSON = seekSupervisor();
+            if (!"success".equals((String) poJSON.get("result"))) {
+                return poJSON;
+            }
+        }
+        poJSON = statusChange(poMaster.getTable(), (String) poMaster.getValue("sTransNox"),
+                fsRemarks == null ? "" : fsRemarks, fsStatus, false);
+        if (!"success".equals((String) poJSON.get("result"))) {
+            return poJSON;
+        }
+        poJSON = new JSONObject();
+        poJSON.put("result", "success");
+        poJSON.put("message", fsSuccessMessage);
+        return poJSON;
+    }
+
+    /**
+     * A supervisor-level user or higher: the current user, or one who enters
+     * their credentials in the approval prompt.
+     */
+    protected JSONObject seekSupervisor() throws SQLException, GuanzonException {
+        if (poGRider.getUserLevel() > UserRight.ENCODER) {
+            return Results.success();
+        }
+        JSONObject loJSON = ShowDialogFX.getUserApproval(poGRider);
+        if (loJSON == null || "error".equals((String) loJSON.get("result"))) {
+            return loJSON == null ? Results.error("Approval was cancelled.") : loJSON;
+        }
+        if (Integer.parseInt(String.valueOf(loJSON.get("nUserLevl"))) <= UserRight.ENCODER) {
+            return Results.error("User is not an authorized approving officer..");
+        }
+        setApproving((String) loJSON.get("sUserIDxx"));
+        return Results.success();
+    }
+
+    /**
+     * Whether a record's sPrepared is the given user. sPrepared holds the user
+     * ID, or the encrypted user ID (longer than 10 characters).
+     */
+    protected boolean isPreparedBy(String fsPrepared, String fsUserID) {
+        if (fsPrepared == null || fsPrepared.isEmpty() || fsUserID == null) {
+            return false;
+        }
+        String lsPrepared = fsPrepared.length() > 10 ? poGRider.Decrypt(fsPrepared) : fsPrepared;
+        return fsUserID.equals(lsPrepared);
+    }
+
+    /**
+     * Records the user's approval in the matrix request. MatrixAuthChecker.authTrans
+     * (appdriver-agent) opens a transaction and returns without closing it when
+     * the approval is saved or was already given, so the next beginTrans failed
+     * with "Guanzon Object Execution Sequence Error" (tester, 2026-12-26). A
+     * transaction it left open is committed on success and rolled back otherwise;
+     * a transaction the caller already had is left to the caller.
+     */
+    static JSONObject authorize(GRiderCAS foApp, MatrixAuthChecker foCheck, String fsAuthType, String fsUserID)
+            throws SQLException, GuanzonException {
+        boolean lbNoTrans = foApp.getGConnection().getConnection().getAutoCommit();
+        JSONObject loJSON = foCheck.authTrans(fsAuthType, fsUserID);
+        if (lbNoTrans && !foApp.getGConnection().getConnection().getAutoCommit()) {
+            if ("success".equalsIgnoreCase((String) loJSON.get("result"))) {
+                foApp.commitTrans();
+            } else {
+                foApp.rollbackTrans();
+            }
+        }
+        return loJSON;
+    }
+
+    // =====================================================================
     // Status-change template
     // =====================================================================
     /**
@@ -190,7 +281,7 @@ public abstract class QuotationTransaction extends Transaction {
                         String lsAuthType = (String) loMatrix.get("sAuthType");
 
                         //is the current user authorized to approve this?
-                        poJSON = loCheck.authTrans(lsAuthType, poGRider.getUserID());
+                        poJSON = authorize(poGRider, loCheck, lsAuthType, poGRider.getUserID());
                         if (!"success".equalsIgnoreCase((String) poJSON.get("result"))) {
                             //ask an approving officer
                             poJSON = ShowDialogFX.getUserApproval(poGRider);
@@ -199,7 +290,7 @@ public abstract class QuotationTransaction extends Transaction {
                             }
                             String lsUserIDxx = poJSON.get("sUserIDxx").toString();
                             //the approving officer's authority (cas-purchasing checked the current user again)
-                            poJSON = loCheck.authTrans(lsAuthType, lsUserIDxx);
+                            poJSON = authorize(poGRider, loCheck, lsAuthType, lsUserIDxx);
                             if (!"success".equalsIgnoreCase((String) poJSON.get("result"))) {
                                 return poJSON;
                             }

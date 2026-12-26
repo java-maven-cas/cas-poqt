@@ -2,9 +2,9 @@ package ph.com.guanzongroup.cas.poqt.ui;
 
 import java.util.Arrays;
 import java.util.List;
-import org.guanzon.appdriver.agent.screen.ScreenAction;
-import org.guanzon.appdriver.agent.screen.ScreenEntry;
-import org.guanzon.appdriver.agent.screen.ScreenProvider;
+import ph.com.guanzongroup.appdriver.agent.screen.ScreenAction;
+import ph.com.guanzongroup.appdriver.agent.screen.ScreenEntry;
+import ph.com.guanzongroup.appdriver.agent.screen.ScreenProvider;
 
 /**
  * The screens cas-poqt offers to cas-app: PO Quotation Request and PO
@@ -12,7 +12,7 @@ import org.guanzon.appdriver.agent.screen.ScreenProvider;
  *
  * <p>
  * Registered in
- * {@code META-INF/services/org.guanzon.appdriver.agent.screen.ScreenProvider}.
+ * {@code META-INF/services/ph.com.guanzongroup.appdriver.agent.screen.ScreenProvider}.
  * The menu keys are the integsys controllers the existing menu rows
  * (xxxSysMenuOthers.sObjectNm) point to, so the same menu opens the integsys
  * screens in integsys and these in cas-app.</p>
@@ -48,11 +48,11 @@ public class QuotationScreens implements ScreenProvider {
         return Arrays.asList(
                 //PO Quotation Request
                 screen(POQuotationRequest_EntryController.class, "POQuotationRequest_Entry")
-                        .withActions(NEW, UPDATE, VOID),
+                        .withActions(NEW, UPDATE, VOID, ATTACH), //WI-0022: attachments (IR-BR-029)
                 screen(POQuotationRequest_ConfirmationController.class, "POQuotationRequest_Confirmation")
-                        .withActions(UPDATE, CONFIRM, VOID, RETURN),
+                        .withActions(UPDATE, CONFIRM, VOID, ATTACH), //WI-0022: no return; attachments
                 screen(POQuotationRequest_ApprovalController.class, "POQuotationRequest_Approval")
-                        .withActions(UPDATE, APPROVE, DISAPPROVE, RETURN, EXPORT),
+                        .withActions(UPDATE, APPROVE, DISAPPROVE, EXPORT), //WI-0022: no return
                 screen(POQuotationRequest_HistoryController.class, "POQuotationRequest_History"),
                 screen(POQuotationRequest_ApprovalHistoryController.class, "POQuotationRequest_ApprovalHistory")
                         .withActions(EXPORT),
@@ -63,14 +63,18 @@ public class QuotationScreens implements ScreenProvider {
                         .withActions(UPDATE, CONFIRM, VOID, RETURN, ATTACH),
                 screen(POQuotation_ApprovalController.class, "POQuotation_Approval")
                         .withActions(APPROVE, DISAPPROVE, RETURN),
-                screen(POQuotation_HistoryController.class, "POQuotation_History"),
+                screen(POQuotation_HistoryController.class, "POQuotation_History")
+                        .withActions(PRINT), //WI-0023 slice 5: the quotation printout
                 //report of the quotation requests
                 screen(POQRequestReportController.class, "POQRequestReport")
+                        .withActions(PRINT),
+                //WI-0023 slice 5: the quotation reports (menu row: docs/deploy/WI-0023-01-quotation-report-menu.sql)
+                screen(POQuotationReportController.class, "POQuotationReport")
                         .withActions(PRINT));
     }
 
     /** FXML VIEWS + name + ".fxml"; menu key = the integsys controller of the same name. */
-    private static ScreenEntry screen(Class<? extends org.guanzon.appdriver.agent.screen.ScreenInterface> foController,
+    private static ScreenEntry screen(Class<? extends ph.com.guanzongroup.appdriver.agent.screen.ScreenInterface> foController,
             String fsName) {
         return ScreenEntry.of(foController, VIEWS + fsName + ".fxml", INTEGSYS + fsName + "Controller");
     }

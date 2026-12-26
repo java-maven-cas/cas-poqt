@@ -3,15 +3,16 @@
  * Click nbfs://nbhost/SystemFileSystem/Templates/javafx/FXMLController.java to edit this template
  */
 package ph.com.guanzongroup.cas.poqt.ui;
-import org.guanzon.appdriver.agent.screen.ScreenSignals;
+import ph.com.guanzongroup.appdriver.agent.screen.ScreenSignals;
 import ph.com.guanzongroup.cas.poqt.ui.utility.MonitorPick;
 import ph.com.guanzongroup.cas.poqt.ui.utility.EnterSearch;
 import ph.com.guanzongroup.cas.poqt.ui.utility.ScreenShortcuts;
+import ph.com.guanzongroup.cas.poqt.ui.utility.TableKeys;
 import ph.com.guanzongroup.cas.poqt.ui.utility.SearchFields;
-import org.guanzon.appdriver.agent.screen.ScreenFooter;
-import org.guanzon.appdriver.agent.screen.ScreenAccess;
+import ph.com.guanzongroup.appdriver.agent.screen.ScreenFooter;
+import ph.com.guanzongroup.appdriver.agent.screen.ScreenAccess;
 
-import org.guanzon.appdriver.agent.screen.ScreenInterface;
+import ph.com.guanzongroup.appdriver.agent.screen.ScreenInterface;
 import ph.com.guanzongroup.cas.poqt.ui.model.ModelPOQuotationRequest_Detail;
 import ph.com.guanzongroup.cas.poqt.ui.model.ModelPOQuotationRequest_Main;
 import ph.com.guanzongroup.cas.poqt.ui.utility.CustomCommonUtil;
@@ -51,13 +52,16 @@ import static javafx.scene.input.KeyCode.UP;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.AnchorPane;
 import javafx.scene.layout.HBox;
-import org.guanzon.appdriver.agent.ShowMessageFX;
-import org.guanzon.appdriver.base.CommonUtils;
-import org.guanzon.appdriver.base.GRiderCAS;
-import org.guanzon.appdriver.base.GuanzonException;
-import org.guanzon.appdriver.base.MiscUtil;
-import org.guanzon.appdriver.base.SQLUtil;
-import org.guanzon.appdriver.constant.EditMode;
+import javafx.scene.control.ComboBox;
+import javafx.scene.image.ImageView;
+import javafx.scene.layout.StackPane;
+import ph.com.guanzongroup.appdriver.agent.ShowMessageFX;
+import ph.com.guanzongroup.appdriver.base.CommonUtils;
+import ph.com.guanzongroup.appdriver.base.GRiderCAS;
+import ph.com.guanzongroup.appdriver.base.GuanzonException;
+import ph.com.guanzongroup.appdriver.base.MiscUtil;
+import ph.com.guanzongroup.appdriver.base.SQLUtil;
+import ph.com.guanzongroup.appdriver.constant.EditMode;
 import org.json.simple.JSONObject;
 import org.json.simple.parser.ParseException;
 import java.text.SimpleDateFormat;
@@ -66,8 +70,8 @@ import java.util.concurrent.atomic.AtomicReference;
 import javafx.scene.control.CheckBox;
 import ph.com.guanzongroup.cas.poqt.services.QuotationControllers;
 import java.time.ZoneId;
-import org.guanzon.appdriver.agent.ShowDialogFX;
-import org.guanzon.appdriver.constant.UserRight;
+import ph.com.guanzongroup.appdriver.agent.ShowDialogFX;
+import ph.com.guanzongroup.appdriver.constant.UserRight;
 import ph.com.guanzongroup.cas.poqt.services.QuotationControllers;
 import ph.com.guanzongroup.cas.poqt.status.POQuotationRequestStatus;
 
@@ -109,15 +113,23 @@ public class POQuotationRequest_ConfirmationController implements Initializable,
     @FXML
     private AnchorPane apMainAnchor, apBrowse, apButton, apTransactionInfo, apMaster, apDetail;
     @FXML
+    private Label lblStockPosition, lblServed; //WI-0022: the item's stock position and served quantity
+    @FXML
     private Label lblSource, lblStatus;
     @FXML
     private TextField tfSearchDepartment, tfSearchCategory, tfSearchReferenceNo, tfTransactionNo, tfReferenceNo, tfDepartment, tfDestination, tfCategory, tfBrand, tfModel, tfBarcode, tfDescription, tfCost, tfQuantity;
+    @FXML
+    private TextField tfInventoryType; //WI-0022 (IR-FR-002)
     @FXML
     private DatePicker dpSearchTransactionDate, dpTransactionDate, dpExpectedDate;
     @FXML
     private HBox hbButtons;
     @FXML
     private Button btnUpdate, btnSearch, btnSave, btnCancel, btnConfirm, btnVoid, btnHistory, btnRetrieve, btnClose, btnReturn;
+    @FXML
+    private Button btnQuotations; //WI-0022 (IR-FR-021)
+    @FXML
+    private Label lblOverdue; //WI-0022 aging alert (IR-FR-013)
     @FXML
     private TextArea taRemarks;
     @FXML
@@ -128,6 +140,22 @@ public class POQuotationRequest_ConfirmationController implements Initializable,
     private TableColumn tblRowNoDetail, tblBarcodeDetail, tblDescriptionDetail, tblCostDetail, tblQuantityDetail, tblTotalDetail, tblRowNo, tblDepartment, tblDate, tblReferenceNo;
     @FXML
     private Pagination pgPagination;
+    @FXML
+    private TableView tblAttachments; //WI-0022 (IR-SF-017): the Attachments tab
+    @FXML
+    private TableColumn tblRowNoAttachment, tblFileNameAttachment;
+    @FXML
+    private TextField tfAttachmentNo;
+    @FXML
+    private ComboBox cmbAttachmentType;
+    @FXML
+    private StackPane stackPane1;
+    @FXML
+    private ImageView imageView;
+    @FXML
+    private Button btnAddAttachment, btnRemoveAttachment, btnDownloadAttachment, btnArrowLeft, btnArrowRight;
+
+    private RequestAttachmentsPane poAttachments;
 
     @Override
     public void initialize(URL location, ResourceBundle resources) {
@@ -144,6 +172,11 @@ public class POQuotationRequest_ConfirmationController implements Initializable,
         initMainGrid();
         initDetailsGrid();
         initTableOnClick();
+        //WI-0022 (IR-BR-029): files added / removed only while an open request is updated
+        poAttachments = new RequestAttachmentsPane(pxeModuleName, () -> poController.POQuotationRequest(),
+                tblAttachments, tblRowNoAttachment, tblFileNameAttachment, tfAttachmentNo, cmbAttachmentType,
+                stackPane1, imageView, btnAddAttachment, btnRemoveAttachment, btnDownloadAttachment,
+                btnArrowLeft, btnArrowRight);
         clearTextFields();
         Platform.runLater(() -> {
             poController.POQuotationRequest().Master().setIndustryId(psIndustryId);
@@ -166,7 +199,7 @@ public class POQuotationRequest_ConfirmationController implements Initializable,
                 .action("UPDATE", btnUpdate)
                 .action("CONFIRM", btnConfirm)
                 .action("VOID", btnVoid)
-                .action("RETURN", btnReturn)
+                .action("ATTACH", btnAddAttachment, btnRemoveAttachment) //WI-0022
                 .apply();
         JFXUtil.initKeyClickObject(apMainAnchor, lastFocusedTextField, previousSearchedTextField); // for btnSearch Reference
         initScreenConventions();
@@ -252,6 +285,13 @@ public class POQuotationRequest_ConfirmationController implements Initializable,
                         } else {
                             return;
                         }
+                    case "btnQuotations": //WI-0022 (IR-FR-021)
+                        if (pnEditMode != EditMode.READY && pnEditMode != EditMode.UPDATE) {
+                            ShowMessageFX.Warning(null, pxeModuleName, "Please load a request first.");
+                            return;
+                        }
+                        RequestQuotationsView.show(btnClose.getScene().getWindow(), poController.POQuotationRequest(), pxeModuleName);
+                        break;
                     case "btnHistory":
                         if (pnEditMode != EditMode.READY && pnEditMode != EditMode.UPDATE) {
                             ShowMessageFX.Warning("No transaction status history to load!", pxeModuleName, null);
@@ -327,7 +367,12 @@ public class POQuotationRequest_ConfirmationController implements Initializable,
                         poJSON = new JSONObject();
                         if (ShowMessageFX.YesNo(null, pxeModuleName, "Are you sure you want to void transaction?") == true) {
                             if (POQuotationRequestStatus.CONFIRMED.equals(poController.POQuotationRequest().Master().getTransactionStatus())) {
-                                poJSON = ScreenSignals.changed(poController.POQuotationRequest().CancelTransaction(""));
+                                //WI-0022 (IR-BR-019): a confirmed request is cancelled, with the reason
+                                String lsReason = ShowMessageFX.InputText("Reason for the cancellation:", pxeModuleName, null);
+                                if (lsReason == null || lsReason.trim().isEmpty()) {
+                                    return;
+                                }
+                                poJSON = ScreenSignals.changed(poController.POQuotationRequest().CancelTransaction(lsReason));
                             } else {
                                 poJSON = ScreenSignals.changed(poController.POQuotationRequest().VoidTransaction(""));
                             }
@@ -397,7 +442,7 @@ public class POQuotationRequest_ConfirmationController implements Initializable,
 
     public void retrievePOQuotationRequest() {
         poJSON = new JSONObject();
-        poController.POQuotationRequest().setTransactionStatus(POQuotationRequestStatus.OPEN + POQuotationRequestStatus.CONFIRMED + POQuotationRequestStatus.RETURNED);
+        poController.POQuotationRequest().setTransactionStatus(POQuotationRequestStatus.OPEN + POQuotationRequestStatus.FOR_APPROVAL + POQuotationRequestStatus.CONFIRMED); //WI-0022: no returned status
 
         SimpleDateFormat sdfFormat = new SimpleDateFormat(SQLUtil.FORMAT_SHORT_DATE);
         String inputText = JFXUtil.isObjectEqualTo(dpSearchTransactionDate.getEditor().getText(), "") ? "01/01/1900" : dpSearchTransactionDate.getEditor().getText();
@@ -507,6 +552,11 @@ public class POQuotationRequest_ConfirmationController implements Initializable,
                         poJSON = poController.POQuotationRequest().Master().setReferenceNo(lsValue);
                         if (!JFXUtil.isJSONSuccess(poJSON)) {
                             ShowMessageFX.Warning(null, pxeModuleName, (String) poJSON.get("message"));
+                        }
+                        break;
+                    case "tfInventoryType":
+                        if (lsValue.isEmpty()) {
+                            poJSON = poController.POQuotationRequest().Master().setInventoryTypeId("");
                         }
                         break;
                     case "tfDepartment":
@@ -709,6 +759,14 @@ public class POQuotationRequest_ConfirmationController implements Initializable,
                                 break;
                             } else {
                                 JFXUtil.textFieldMoveNext(dpExpectedDate);
+                            }
+                            loadRecordMaster();
+                            return;
+                        case "tfInventoryType": //WI-0022 (IR-FR-002)
+                            if (searchInventoryType(lsValue)) {
+                                JFXUtil.textFieldMoveNext(tfCategory);
+                            } else {
+                                txtField.setText("");
                             }
                             loadRecordMaster();
                             return;
@@ -950,6 +1008,7 @@ public class POQuotationRequest_ConfirmationController implements Initializable,
             tfDescription.setText(poController.POQuotationRequest().Detail(pnDetail).getDescription());
             tfCost.setText(CustomCommonUtil.setIntegerValueToDecimalFormat(poController.POQuotationRequest().Detail(pnDetail).getUnitPrice(), true));
             tfQuantity.setText(CustomCommonUtil.setIntegerValueToDecimalFormat(poController.POQuotationRequest().Detail(pnDetail).getQuantity(), false));
+            RequestItemInfo.show(poController.POQuotationRequest(), pnDetail, lblStockPosition, lblServed);
 
             cbReverse.setSelected(poController.POQuotationRequest().Detail(pnDetail).isReverse());
             JFXUtil.updateCaretPositions(apDetail);
@@ -959,12 +1018,46 @@ public class POQuotationRequest_ConfirmationController implements Initializable,
         }
     }
 
+    /**
+     * WI-0022 (IR-FR-002): picks the inventory type. Items of another type
+     * cannot stay, so a change removes the stock items, after asking.
+     *
+     * @return false when nothing was picked or the user kept the old type
+     */
+    private boolean searchInventoryType(String fsValue) {
+        try {
+            String lsOld = poController.POQuotationRequest().Master().getInventoryTypeId();
+            poJSON = poController.POQuotationRequest().SearchInventoryType(fsValue, false);
+            if (!JFXUtil.isJSONSuccess(poJSON)) {
+                ShowMessageFX.Warning(null, pxeModuleName, (String) poJSON.get("message"));
+                return false;
+            }
+            String lsNew = poController.POQuotationRequest().Master().getInventoryTypeId();
+            if (!lsNew.equals(lsOld) && lsOld != null && !lsOld.isEmpty()
+                    && poController.POQuotationRequest().getDetailCount() > 0
+                    && poController.POQuotationRequest().checkExistStockInventory()) {
+                if (!ShowMessageFX.YesNo(null, pxeModuleName,
+                        "Are you sure you want to change the inventory type?\nPlease note that doing so will delete all transaction details.\n\nDo you wish to proceed?")) {
+                    poController.POQuotationRequest().Master().setInventoryTypeId(lsOld);
+                    return false;
+                }
+                poController.POQuotationRequest().removeWithInvDetails();
+                loadTableDetail.reload();
+            }
+            return true;
+        } catch (SQLException | GuanzonException ex) {
+            Logger.getLogger(getClass().getName()).log(Level.SEVERE, MiscUtil.getException(ex), ex);
+            ShowMessageFX.Error(null, pxeModuleName, MiscUtil.getException(ex));
+            return false;
+        }
+    }
     public void loadRecordMaster() {
         try {
             boolean lbShow = (pnEditMode == EditMode.UPDATE);
             JFXUtil.setDisabled(!lbShow, dpTransactionDate);
 
             JFXUtil.setStatusValue(lblStatus, POQuotationRequestStatus.class, pnEditMode == EditMode.UNKNOWN ? "-1" : poController.POQuotationRequest().Master().getTransactionStatus());
+            RequestQuotationsView.showOverdue(poController.POQuotationRequest(), lblOverdue);
 
             // Transaction Date
             tfTransactionNo.setText(poController.POQuotationRequest().Master().getTransactionNo());
@@ -978,6 +1071,7 @@ public class POQuotationRequest_ConfirmationController implements Initializable,
             tfDepartment.setText(poController.POQuotationRequest().Master().Department().getDescription());
             tfDestination.setText(poController.POQuotationRequest().Master().Destination().getBranchName());
             tfCategory.setText(poController.POQuotationRequest().Master().Category2().getDescription());
+            tfInventoryType.setText(poController.POQuotationRequest().Master().InventoryType().getDescription());
 
             taRemarks.setText(poController.POQuotationRequest().Master().getRemarks());
 
@@ -1150,7 +1244,7 @@ public class POQuotationRequest_ConfirmationController implements Initializable,
     public void initTextFields() {
         JFXUtil.setFocusListener(txtField_Focus, tfSearchDepartment, tfSearchCategory);
         JFXUtil.setFocusListener(txtArea_Focus, taRemarks);
-        JFXUtil.setFocusListener(txtMaster_Focus, tfReferenceNo, tfDepartment, tfDestination, tfCategory, tfDepartment, tfDestination, tfCategory);
+        JFXUtil.setFocusListener(txtMaster_Focus, tfReferenceNo, tfInventoryType, tfDepartment, tfDestination, tfCategory, tfDepartment, tfDestination, tfCategory);
         JFXUtil.setFocusListener(txtDetail_Focus, tfBrand, tfModel, tfBarcode, tfDescription, tfCost, tfQuantity);
         JFXUtil.setKeyPressedListener(this::txtField_KeyPressed, apBrowse, apMaster, apDetail);
         JFXUtil.setCheckboxHoverCursor(apDetail);
@@ -1193,7 +1287,7 @@ public class POQuotationRequest_ConfirmationController implements Initializable,
         JFXUtil.setButtonsVisibility(lbShow1, btnSearch, btnSave, btnCancel);
 
         //Ready
-        JFXUtil.setButtonsVisibility(lbShow3, btnUpdate, btnHistory, btnConfirm, btnVoid);
+        JFXUtil.setButtonsVisibility(lbShow3, btnUpdate, btnHistory, btnQuotations, btnConfirm, btnVoid);
 
         //Unkown || Ready
         JFXUtil.setDisabled(!lbShow1, apMaster, apDetail);
@@ -1211,7 +1305,12 @@ public class POQuotationRequest_ConfirmationController implements Initializable,
         }
         switch (poController.POQuotationRequest().Master().getTransactionStatus()) {
             case POQuotationRequestStatus.CONFIRMED:
-                JFXUtil.setButtonsVisibility(false, btnConfirm);
+                //WI-0022: a confirmed request is read-only here (IR-BR-013); Void cancels it
+                JFXUtil.setButtonsVisibility(false, btnConfirm, btnUpdate);
+                break;
+            case POQuotationRequestStatus.FOR_APPROVAL:
+                //waiting in the approval queue: approved or disapproved there
+                JFXUtil.setButtonsVisibility(false, btnConfirm, btnUpdate, btnVoid);
 //                if (poController.POQuotationRequest().Master().isProcessed()) {
 //                JFXUtil.setButtonsVisibility(false, btnUpdate, btnVoid);
 //                }
@@ -1224,6 +1323,8 @@ public class POQuotationRequest_ConfirmationController implements Initializable,
                 JFXUtil.setButtonsVisibility(false, btnConfirm, btnUpdate, btnVoid);
                 break;
         }
+        //WI-0022: the loaded request's attachments; Add / Remove while it is open and updated
+        poAttachments.refresh(lbShow1);
     }
 
     public void initDetailsGrid() {
@@ -1246,6 +1347,11 @@ public class POQuotationRequest_ConfirmationController implements Initializable,
     }
 
     private void tableKeyEvents(KeyEvent event) {
+        //only the row keys belong to the table; the others (Ctrl+O, Ctrl+E, Ctrl+S, Esc) go on to the
+        //screen shortcuts (user test 2026-12-23, GN-18: they did nothing after a click in the table)
+        if (!TableKeys.isRowMove(event.getCode())) {
+            return;
+        }
         if (details_data.size() > 0) {
             TableView currentTable = (TableView) event.getSource();
             TablePosition focusedCell = currentTable.getFocusModel().getFocusedCell();
@@ -1275,6 +1381,8 @@ public class POQuotationRequest_ConfirmationController implements Initializable,
         psSearchClientId = "";
         JFXUtil.setValueToNull(previousSearchedTextField, lastFocusedTextField);
         JFXUtil.clearTextFields(apMaster, apDetail, apBrowse);
+        lblStockPosition.setText("");
+        lblServed.setText("");
     }
 
     // =====================================================================
@@ -1309,8 +1417,8 @@ public class POQuotationRequest_ConfirmationController implements Initializable,
      * Remarks moves on, Ctrl+Enter starts a new line; keyboard shortcuts.
      */
     private void initScreenConventions() {
-        SearchFields.mark(tfBarcode, tfBrand, tfCategory, tfDepartment, tfDescription, tfDestination, tfModel, tfSearchCategory, tfSearchDepartment, tfSearchReferenceNo);
-        EnterSearch.on(tfBarcode, tfBrand, tfCategory, tfDepartment, tfDescription, tfDestination, tfModel, tfSearchCategory, tfSearchDepartment, tfSearchReferenceNo);
+        SearchFields.mark(tfBarcode, tfBrand, tfCategory, tfInventoryType, tfDepartment, tfDescription, tfDestination, tfModel, tfSearchCategory, tfSearchDepartment, tfSearchReferenceNo);
+        EnterSearch.on(tfBarcode, tfBrand, tfCategory, tfInventoryType, tfDepartment, tfDescription, tfDestination, tfModel, tfSearchCategory, tfSearchDepartment, tfSearchReferenceNo);
         ScreenShortcuts.tabOutOf(taRemarks);
         ScreenShortcuts.on(apMainAnchor)
                 .add(btnUpdate, "Shortcut+E")

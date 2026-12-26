@@ -18,7 +18,7 @@ public class QuotationStatusRulesTest {
         assertEquals("ok", check("0", "1"));
         assertEquals("ok", check("9", "1"));
         assertEquals("Transaction was already confirmed.", check("1", "1"));
-        assertEquals("Transaction was already confirmed.", check("A", "1")); //pending confirm
+        assertEquals("ok", check("A", "1")); //WI-0023: a supervisor approves a submitted quotation
         assertEquals("Transaction confirmation failed! Please check transaction status.", check("4", "1"));
     }
 
@@ -38,6 +38,18 @@ public class QuotationStatusRulesTest {
         assertEquals("ok", check("0", "4"));
         assertEquals("Transaction tagging to VOID failed! Please check transaction status.", check("1", "4"));
         assertEquals("Transaction was already tagged VOID.", check("4", "4"));
+        assertEquals("ok", check("2", "3")); //WI-0023: a Selected quotation can be cancelled
+        assertEquals("ok", check("A", "4")); //WI-0023: disapproving a submitted quotation voids it
+    }
+
+    /** WI-0023 (D4): an encoder submits an Open quotation for approval. */
+    @Test
+    public void submitForApproval() {
+        assertEquals("ok", check("0", "A"));
+        assertEquals("Only an open quotation can be submitted for approval.", check("1", "A"));
+        assertEquals("Only an open quotation can be submitted for approval.", check("9", "A"));
+        assertEquals("Transaction was already submitted for approval.", check("A", "A"));
+        assertEquals("Transaction confirmation failed! Please check transaction status.", check("B", "1"));
     }
 
     @Test

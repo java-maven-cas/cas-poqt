@@ -132,12 +132,12 @@ import javafx.util.Pair;
 import javafx.util.StringConverter;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.rendering.PDFRenderer;
-import org.guanzon.appdriver.agent.ShowMessageFX;
-import org.guanzon.appdriver.base.SQLUtil;
-import org.guanzon.appdriver.constant.EditMode;
+import ph.com.guanzongroup.appdriver.agent.ShowMessageFX;
+import ph.com.guanzongroup.appdriver.base.SQLUtil;
+import ph.com.guanzongroup.appdriver.constant.EditMode;
 import org.json.simple.JSONObject;
-import org.guanzon.appdriver.agent.screen.ScreenInterface;
-import org.guanzon.appdriver.base.GRiderCAS;
+import ph.com.guanzongroup.appdriver.agent.screen.ScreenInterface;
+import ph.com.guanzongroup.appdriver.base.GRiderCAS;
 
 /**
  * Date : 4/28/2025 Recent update: 07/24/2026
@@ -2587,10 +2587,16 @@ public class JFXUtil {
     }
 
     /*Shortened set of items in multiple comboboxes*/
-    public static <T> void setComboBoxItems(Pairs<ObservableList<T>, ComboBox<T>>... comboPairs) {
-        for (Pairs<ObservableList<T>, ComboBox<T>> pair : comboPairs) {
-            ObservableList<T> list = pair.key;
-            ComboBox<T> cb = pair.value;
+    /*
+     * Each pair keeps its own item type (one String list for one combo box, another type for the next).
+     * The wildcards let javac and the Eclipse compiler (VS Code) accept pairs of different types in one call;
+     * the old single <T> made Eclipse refuse it ("Cannot infer type arguments for Pairs<>").
+     */
+    @SuppressWarnings({"unchecked", "rawtypes"})
+    public static void setComboBoxItems(Pairs<? extends ObservableList, ? extends ComboBox>... comboPairs) {
+        for (Pairs<? extends ObservableList, ? extends ComboBox> pair : comboPairs) {
+            ObservableList list = pair.key;
+            ComboBox cb = pair.value;
 
             cb.getItems().clear();
             cb.setItems(list);

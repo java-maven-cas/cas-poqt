@@ -3,15 +3,15 @@
  * Click nbfs://nbhost/SystemFileSystem/Templates/javafx/FXMLController.java to edit this template
  */
 package ph.com.guanzongroup.cas.poqt.ui;
-import org.guanzon.appdriver.agent.screen.ScreenSignals;
+import ph.com.guanzongroup.appdriver.agent.screen.ScreenSignals;
 import ph.com.guanzongroup.cas.poqt.ui.utility.MonitorPick;
 import ph.com.guanzongroup.cas.poqt.ui.utility.EnterSearch;
 import ph.com.guanzongroup.cas.poqt.ui.utility.ScreenShortcuts;
 import ph.com.guanzongroup.cas.poqt.ui.utility.SearchFields;
-import org.guanzon.appdriver.agent.screen.ScreenFooter;
-import org.guanzon.appdriver.agent.screen.ScreenAccess;
+import ph.com.guanzongroup.appdriver.agent.screen.ScreenFooter;
+import ph.com.guanzongroup.appdriver.agent.screen.ScreenAccess;
 
-import org.guanzon.appdriver.agent.screen.ScreenInterface;
+import ph.com.guanzongroup.appdriver.agent.screen.ScreenInterface;
 import ph.com.guanzongroup.cas.poqt.ui.model.ModelPOQuotationRequestSupplier_Detail;
 import ph.com.guanzongroup.cas.poqt.ui.model.ModelPOQuotationRequest_Detail;
 import ph.com.guanzongroup.cas.poqt.ui.model.ModelPOQuotationRequest_Main;
@@ -51,13 +51,16 @@ import static javafx.scene.input.KeyCode.UP;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.AnchorPane;
 import javafx.scene.layout.HBox;
-import org.guanzon.appdriver.agent.ShowMessageFX;
-import org.guanzon.appdriver.base.CommonUtils;
-import org.guanzon.appdriver.base.GRiderCAS;
-import org.guanzon.appdriver.base.GuanzonException;
-import org.guanzon.appdriver.base.MiscUtil;
-import org.guanzon.appdriver.base.SQLUtil;
-import org.guanzon.appdriver.constant.EditMode;
+import javafx.scene.control.ComboBox;
+import javafx.scene.image.ImageView;
+import javafx.scene.layout.StackPane;
+import ph.com.guanzongroup.appdriver.agent.ShowMessageFX;
+import ph.com.guanzongroup.appdriver.base.CommonUtils;
+import ph.com.guanzongroup.appdriver.base.GRiderCAS;
+import ph.com.guanzongroup.appdriver.base.GuanzonException;
+import ph.com.guanzongroup.appdriver.base.MiscUtil;
+import ph.com.guanzongroup.appdriver.base.SQLUtil;
+import ph.com.guanzongroup.appdriver.constant.EditMode;
 import org.json.simple.JSONObject;
 import org.json.simple.parser.ParseException;
 import java.text.SimpleDateFormat;
@@ -109,15 +112,25 @@ public class POQuotationRequest_ApprovalController implements Initializable, Scr
     @FXML
     private AnchorPane apMainAnchor, apBrowse, apButton, apTransactionInfo, apMaster, apDetail, apSupplier;
     @FXML
+    private Label lblStockPosition, lblServed; //WI-0022: the item's stock position and served quantity
+    @FXML
     private Label lblSource, lblStatus, lblStatusSupplier;
     @FXML
     private TextField tfSearchBranch, tfSearchDepartment, tfSearchCategory, tfSearchReferenceNo, tfTransactionNo, tfBranch, tfDepartment, tfDestination, tfReferenceNo, tfCategory, tfBrand, tfModel, tfBarcode, tfDescription, tfCost, tfQuantity, tfSupplier, tfAddress, tfContactNumber, tfTerm, tfCompany;
+    @FXML
+    private TextField tfInventoryType; //WI-0022 (IR-FR-002)
     @FXML
     private DatePicker dpSearchTransactionDate, dpTransactionDate, dpExpectedDate;
     @FXML
     private HBox hbButtons, hboxid;
     @FXML
     private Button btnUpdate, btnSearch, btnSave, btnCancel, btnApprove, btnDisapprove, btnExport, btnHistory, btnRetrieve, btnClose, btnReturn;
+    @FXML
+    private Button btnQuotations; //WI-0022 (IR-FR-021)
+    @FXML
+    private Button btnMarkSent; //WI-0023 (D6, SQ-BR-004)
+    @FXML
+    private Label lblOverdue; //WI-0022 aging alert (IR-FR-013)
     @FXML
     private TabPane tabPane;
     @FXML
@@ -130,6 +143,22 @@ public class POQuotationRequest_ApprovalController implements Initializable, Scr
     private CheckBox cbReverse;
     @FXML
     private Pagination pgPagination;
+    @FXML
+    private TableView tblAttachments; //WI-0022 (IR-SF-017): the Attachments tab, view only
+    @FXML
+    private TableColumn tblRowNoAttachment, tblFileNameAttachment;
+    @FXML
+    private TextField tfAttachmentNo;
+    @FXML
+    private ComboBox cmbAttachmentType;
+    @FXML
+    private StackPane stackPane1;
+    @FXML
+    private ImageView imageView;
+    @FXML
+    private Button btnDownloadAttachment, btnArrowLeft, btnArrowRight;
+
+    private RequestAttachmentsPane poAttachments;
 
     @Override
     public void initialize(URL location, ResourceBundle resources) {
@@ -147,6 +176,10 @@ public class POQuotationRequest_ApprovalController implements Initializable, Scr
         initDetailsGrid();
         initSupplierGrid();
         initTableOnClick();
+        //WI-0022 (IR-BR-029): attachments are viewed here, not added or removed
+        poAttachments = new RequestAttachmentsPane(pxeModuleName, () -> poController.POQuotationRequest(),
+                tblAttachments, tblRowNoAttachment, tblFileNameAttachment, tfAttachmentNo, cmbAttachmentType,
+                stackPane1, imageView, null, null, btnDownloadAttachment, btnArrowLeft, btnArrowRight);
         clearTextFields();
         Platform.runLater(() -> {
             poController.POQuotationRequest().Master().setIndustryId(psIndustryId);
@@ -169,8 +202,7 @@ public class POQuotationRequest_ApprovalController implements Initializable, Scr
                 .action("UPDATE", btnUpdate)
                 .action("APPROVE", btnApprove)
                 .action("DISAPPROVE", btnDisapprove)
-                .action("RETURN", btnReturn)
-                .action("EXPORT", btnExport)
+                .action("EXPORT", btnExport, btnMarkSent) //WI-0023: sending the request to a supplier
                 .apply();
         JFXUtil.initKeyClickObject(apMainAnchor, lastFocusedTextField, previousSearchedTextField); // for btnSearch Reference
         initTabPane();
@@ -257,6 +289,13 @@ public class POQuotationRequest_ApprovalController implements Initializable, Scr
                         } else {
                             return;
                         }
+                    case "btnQuotations": //WI-0022 (IR-FR-021)
+                        if (pnEditMode != EditMode.READY && pnEditMode != EditMode.UPDATE) {
+                            ShowMessageFX.Warning(null, pxeModuleName, "Please load a request first.");
+                            return;
+                        }
+                        RequestQuotationsView.show(btnClose.getScene().getWindow(), poController.POQuotationRequest(), pxeModuleName);
+                        break;
                     case "btnHistory":
                         if (pnEditMode != EditMode.READY && pnEditMode != EditMode.UPDATE) {
                             ShowMessageFX.Warning("No transaction status history to load!", pxeModuleName, null);
@@ -274,6 +313,23 @@ public class POQuotationRequest_ApprovalController implements Initializable, Scr
                         break;
                     case "btnRetrieve":
                         retrievePOQuotationRequest();
+                        break;
+                    case "btnMarkSent": //WI-0023 (D6): no email yet; the user sends it, then marks it
+                        if (pnSupplier < 0) {
+                            ShowMessageFX.Warning(null, pxeModuleName, "Please select a supplier first.");
+                            return;
+                        }
+                        if (ShowMessageFX.YesNo(null, pxeModuleName, "Mark the selected supplier as sent?") == true) {
+                            poJSON = poController.POQuotationRequest().markSupplierSent(pnSupplier);
+                            if (!"success".equals((String) poJSON.get("result"))) {
+                                ShowMessageFX.Warning(null, pxeModuleName, (String) poJSON.get("message"));
+                                return;
+                            }
+                            ShowMessageFX.Information(null, pxeModuleName, (String) poJSON.get("message"));
+                            loadTableSupplier.reload();
+                        } else {
+                            return;
+                        }
                         break;
                     case "btnExport":
                         if (ShowMessageFX.OkayCancel(null, pxeModuleName, "Are you sure you want to export the transaction?") == true) {
@@ -304,7 +360,7 @@ public class POQuotationRequest_ApprovalController implements Initializable, Scr
                                 JSONObject loJSON;
                                 loJSON = poController.POQuotationRequest().OpenTransaction(psTransactionNo);
                                 if ("success".equals(loJSON.get("result"))) {
-                                    if (poController.POQuotationRequest().Master().getTransactionStatus().equals(POQuotationRequestStatus.OPEN)) {
+                                    if (POQuotationRequestStatus.isPendingConfirmation(poController.POQuotationRequest().Master().getTransactionStatus())) {
                                         if (ShowMessageFX.YesNo(null, pxeModuleName, "Do you want to approve this transaction?")) {
                                             loJSON = ScreenSignals.changed(poController.POQuotationRequest().ApproveTransaction(""));
                                             if ("success".equals((String) loJSON.get("result"))) {
@@ -355,8 +411,10 @@ public class POQuotationRequest_ApprovalController implements Initializable, Scr
                         break;
                     case "btnDisapprove":
                         poJSON = new JSONObject();
-                        if (ShowMessageFX.YesNo(null, pxeModuleName, "Are you sure you want to disapprove transaction?") == true) {
-                            poJSON = ScreenSignals.changed(poController.POQuotationRequest().CancelTransaction(""));
+                        //WI-0022 (IR-BR-016): disapproving voids the request; the reason is required
+                        String lsReason = ShowMessageFX.InputText("Reason for the disapproval:", pxeModuleName, null);
+                        if (lsReason != null && !lsReason.trim().isEmpty()) {
+                            poJSON = ScreenSignals.changed(poController.POQuotationRequest().DisApprovedTransaction(lsReason));
                             if ("error".equals((String) poJSON.get("result"))) {
                                 ShowMessageFX.Warning(null, pxeModuleName, (String) poJSON.get("message"));
                                 return;
@@ -417,7 +475,7 @@ public class POQuotationRequest_ApprovalController implements Initializable, Scr
     public void retrievePOQuotationRequest() {
         try {
             poJSON = new JSONObject();
-            poController.POQuotationRequest().setTransactionStatus(POQuotationRequestStatus.APPROVED + POQuotationRequestStatus.CONFIRMED);
+            poController.POQuotationRequest().setTransactionStatus(POQuotationRequestStatus.FOR_APPROVAL + POQuotationRequestStatus.CONFIRMED); //WI-0022: the approval queue and the confirmed requests (supplier list)
 
             SimpleDateFormat sdfFormat = new SimpleDateFormat(SQLUtil.FORMAT_SHORT_DATE);
             String inputText = JFXUtil.isObjectEqualTo(dpSearchTransactionDate.getEditor().getText(), "") ? "01/01/1900" : dpSearchTransactionDate.getEditor().getText();
@@ -493,7 +551,8 @@ public class POQuotationRequest_ApprovalController implements Initializable, Scr
                 /*Lost Focus*/
                 switch (lsID) {
                     case "tfSupplier":
-                        if (lsValue.isEmpty()) {
+                        //WI-0023: a saved invitation is not cleared (untick it instead)
+                        if (lsValue.isEmpty() && !poController.POQuotationRequest().isSavedInvitation(pnSupplier)) {
                             poJSON = poController.POQuotationRequest().POQuotationRequestSupplierList(pnSupplier).setSupplierId("");
                         }
                         break;
@@ -503,7 +562,7 @@ public class POQuotationRequest_ApprovalController implements Initializable, Scr
                         }
                         break;
                     case "tfCompany":
-                        if (lsValue.isEmpty()) {
+                        if (lsValue.isEmpty() && !poController.POQuotationRequest().isSavedInvitation(pnSupplier)) {
                             poJSON = poController.POQuotationRequest().POQuotationRequestSupplierList(pnSupplier).setCompanyId("");
                         }
                         break;
@@ -839,6 +898,7 @@ public class POQuotationRequest_ApprovalController implements Initializable, Scr
             tfDescription.setText(poController.POQuotationRequest().Detail(pnDetail).getDescription());
             tfCost.setText(CustomCommonUtil.setIntegerValueToDecimalFormat(poController.POQuotationRequest().Detail(pnDetail).getUnitPrice(), true));
             tfQuantity.setText(CustomCommonUtil.setIntegerValueToDecimalFormat(poController.POQuotationRequest().Detail(pnDetail).getQuantity(), false));
+            RequestItemInfo.show(poController.POQuotationRequest(), pnDetail, lblStockPosition, lblServed);
             JFXUtil.updateCaretPositions(apDetail);
         } catch (SQLException | GuanzonException ex) {
             Logger.getLogger(getClass().getName()).log(Level.SEVERE, MiscUtil.getException(ex), ex);
@@ -849,6 +909,7 @@ public class POQuotationRequest_ApprovalController implements Initializable, Scr
     public void loadRecordMaster() {
         try {
             JFXUtil.setStatusValue(lblStatus, POQuotationRequestStatus.class, pnEditMode == EditMode.UNKNOWN ? "-1" : poController.POQuotationRequest().Master().getTransactionStatus());
+            RequestQuotationsView.showOverdue(poController.POQuotationRequest(), lblOverdue);
 
             // Transaction Date
             tfTransactionNo.setText(poController.POQuotationRequest().Master().getTransactionNo());
@@ -863,6 +924,7 @@ public class POQuotationRequest_ApprovalController implements Initializable, Scr
             tfDepartment.setText(poController.POQuotationRequest().Master().Department().getDescription());
             tfDestination.setText(poController.POQuotationRequest().Master().Destination().getBranchName());
             tfCategory.setText(poController.POQuotationRequest().Master().Category2().getDescription());
+            tfInventoryType.setText(poController.POQuotationRequest().Master().InventoryType().getDescription());
 
             taRemarks.setText(poController.POQuotationRequest().Master().getRemarks());
             JFXUtil.updateCaretPositions(apMaster);
@@ -950,7 +1012,7 @@ public class POQuotationRequest_ApprovalController implements Initializable, Scr
                         supplier_data.clear();
                         try {
                             if ((pnEditMode == EditMode.ADDNEW || pnEditMode == EditMode.UPDATE)
-                                    && POQuotationRequestStatus.APPROVED.equals(poController.POQuotationRequest().Master().getTransactionStatus())) {
+                                    && POQuotationRequestStatus.CONFIRMED.equals(poController.POQuotationRequest().Master().getTransactionStatus())) {
                                 poController.POQuotationRequest().ReloadSupplier();
                             }
                             int lnRowCount = 0;
@@ -1008,7 +1070,7 @@ public class POQuotationRequest_ApprovalController implements Initializable, Scr
                         details_data.clear();
                         try {
                             if ((pnEditMode == EditMode.ADDNEW || pnEditMode == EditMode.UPDATE)
-                                    && !poController.POQuotationRequest().Master().getTransactionStatus().equals(POQuotationRequestStatus.APPROVED)) {
+                                    && !poController.POQuotationRequest().Master().getTransactionStatus().equals(POQuotationRequestStatus.CONFIRMED)) {
                                 poController.POQuotationRequest().ReloadDetail();
                             }
                             String lsBarcode = "";
@@ -1086,7 +1148,7 @@ public class POQuotationRequest_ApprovalController implements Initializable, Scr
                                     ShowMessageFX.Error(null, pxeModuleName, MiscUtil.getException(ex));
                                 }
 
-                                if (poController.POQuotationRequest().POQuotationRequestList(lnCtr).getTransactionStatus().equals(POQuotationRequestStatus.APPROVED)) {
+                                if (poController.POQuotationRequest().POQuotationRequestList(lnCtr).getTransactionStatus().equals(POQuotationRequestStatus.CONFIRMED)) {
                                     JFXUtil.highlightByKey(tblViewMainList, String.valueOf(lnCtr + 1), "#C1E1C1", highlightedRowsMain);
                                 }
                             }
@@ -1168,13 +1230,13 @@ public class POQuotationRequest_ApprovalController implements Initializable, Scr
         JFXUtil.setButtonsVisibility(lbShow1, btnSearch, btnSave, btnCancel);
 
         //Ready
-        JFXUtil.setButtonsVisibility(lbShow3, btnUpdate, btnHistory, btnApprove, btnDisapprove);
+        JFXUtil.setButtonsVisibility(lbShow3, btnUpdate, btnHistory, btnQuotations, btnApprove, btnDisapprove);
 
         //Unkown || Ready
         JFXUtil.setDisabled(!lbShow1, apMaster);
         JFXUtil.setDisabled(true, apSupplier);
         if (fnValue == EditMode.UPDATE) {
-            if (poController.POQuotationRequest().Master().getTransactionStatus().equals(POQuotationRequestStatus.APPROVED)) {
+            if (poController.POQuotationRequest().Master().getTransactionStatus().equals(POQuotationRequestStatus.CONFIRMED)) {
                 JFXUtil.setDisabled(false, apSupplier);
             }
         }
@@ -1182,9 +1244,19 @@ public class POQuotationRequest_ApprovalController implements Initializable, Scr
         JFXUtil.setDisabled(true, apDetail);
         JFXUtil.setButtonsVisibility(lbShow4, btnClose);
         JFXUtil.setButtonsVisibility((poController.POQuotationRequest().getPOQuotationRequestSupplierCount() > 0 && lbShow3), btnExport);
-        JFXUtil.setButtonsVisibility(fnValue == EditMode.READY, btnReturn); //always show return for confirm / approve status
+        //WI-0023 (D6): the suppliers of a confirmed request are marked as sent
+        JFXUtil.setButtonsVisibility(poController.POQuotationRequest().getPOQuotationRequestSupplierCount() > 0 && lbShow3
+                && POQuotationRequestStatus.CONFIRMED.equals(poController.POQuotationRequest().Master().getTransactionStatus()), btnMarkSent);
+        JFXUtil.setButtonsVisibility(false, btnReturn); //WI-0022: a request is no longer returned (disapprove voids it)
+        //WI-0022: approve / disapprove only a confirmation waiting for approval
+        if (fnValue == EditMode.READY && !POQuotationRequestStatus.isPendingConfirmation(poController.POQuotationRequest().Master().getTransactionStatus())) {
+            JFXUtil.setButtonsVisibility(false, btnApprove, btnDisapprove);
+        }
+        if (fnValue == EditMode.READY && POQuotationRequestStatus.isPendingConfirmation(poController.POQuotationRequest().Master().getTransactionStatus())) {
+            JFXUtil.setButtonsVisibility(false, btnUpdate);
+        }
         switch (poController.POQuotationRequest().Master().getTransactionStatus()) {
-            case POQuotationRequestStatus.APPROVED:
+            case POQuotationRequestStatus.CONFIRMED:
                 JFXUtil.setButtonsVisibility(false, btnApprove, btnDisapprove);
                 if (fnValue == EditMode.UPDATE) {
                     JFXUtil.setDisabled(true, apMaster, apDetail);
@@ -1196,6 +1268,8 @@ public class POQuotationRequest_ApprovalController implements Initializable, Scr
                 JFXUtil.setButtonsVisibility(false, btnReturn);
                 break;
         }
+        //WI-0022: the loaded request's attachments (view only on this screen)
+        poAttachments.refresh(false);
     }
 
     public void initSupplierGrid() {
@@ -1263,6 +1337,8 @@ public class POQuotationRequest_ApprovalController implements Initializable, Scr
     public void clearTextFields() {
         JFXUtil.setValueToNull(previousSearchedTextField, lastFocusedTextField);
         JFXUtil.clearTextFields(apMaster, apDetail, apBrowse, apSupplier);
+        lblStockPosition.setText("");
+        lblServed.setText("");
     }
 
     // =====================================================================

@@ -44,22 +44,21 @@ public class QuotationValidatorsTest {
         when(lo.getPrepared()).thenReturn("user");
         when(lo.getModifyingId()).thenReturn("user");
         when(lo.getTransactionStatus()).thenReturn("0");
+        when(lo.getRemarks()).thenReturn("Direct purchase"); //WI-0023 (SQ-BR-031): the direct quotation's reason
         return lo;
     }
 
     private static JSONObject save(String fsIndustry, Object foMaster) {
-        org.guanzon.appdriver.iface.GValidator lo = QuotationValidators.quotation(fsIndustry);
+        ph.com.guanzongroup.appdriver.iface.GValidator lo = QuotationValidators.quotation(fsIndustry);
         lo.setTransactionStatus("0");
         lo.setMaster(foMaster);
         return lo.validate();
     }
 
     @Test
-    public void sourceRequiredExceptGeneral() {
-        JSONObject loJSON = save("02", quotationWithoutSource());
-        assertEquals("error", loJSON.get("result"));
-        assertEquals("Source No is not set.", loJSON.get("message"));
-
+    public void directQuotationForEveryIndustry() {
+        //WI-0023 (SQ-BR-005, SQ-REQ-018): was "Source No is not set." for every industry but 05 and 09
+        assertEquals("success", save("02", quotationWithoutSource()).get("result"));
         assertEquals("success", save("09", quotationWithoutSource()).get("result"));
     }
 
@@ -78,11 +77,12 @@ public class QuotationValidatorsTest {
         when(lo.getCategoryCode()).thenReturn("0002");
         when(lo.getBranchCode()).thenReturn("M001");
         when(lo.getCategoryLevel2()).thenReturn("0010");
+        when(lo.getInventoryTypeId()).thenReturn("0002");
         when(lo.getDestination()).thenReturn("M001");
         when(lo.getDepartmentId()).thenReturn("");
         when(lo.getTransactionStatus()).thenReturn("0");
 
-        org.guanzon.appdriver.iface.GValidator loValidator = QuotationValidators.quotationRequest("02");
+        ph.com.guanzongroup.appdriver.iface.GValidator loValidator = QuotationValidators.quotationRequest("02");
         loValidator.setTransactionStatus("0");
         loValidator.setMaster(lo);
         assertEquals("Department is not set.", loValidator.validate().get("message"));

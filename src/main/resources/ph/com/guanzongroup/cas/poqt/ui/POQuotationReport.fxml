@@ -1,0 +1,119 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import de.jensd.fx.glyphs.fontawesome.FontAwesomeIconView?>
+<?import java.net.URL?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.Button?>
+<?import javafx.scene.control.ComboBox?>
+<?import javafx.scene.control.DatePicker?>
+<?import javafx.scene.control.Label?>
+<?import javafx.scene.control.TextField?>
+<?import javafx.scene.control.Tooltip?>
+<?import javafx.scene.layout.AnchorPane?>
+<?import javafx.scene.layout.BorderPane?>
+<?import javafx.scene.layout.ColumnConstraints?>
+<?import javafx.scene.layout.GridPane?>
+<?import javafx.scene.layout.HBox?>
+<?import javafx.scene.layout.Region?>
+<?import javafx.scene.layout.RowConstraints?>
+<?import javafx.scene.layout.StackPane?>
+<?import javafx.scene.layout.VBox?>
+<!-- WI-0023 slice 5 (SQ-FR-022, D12): the supplier quotation reports. The reports open in the report viewer. -->
+<AnchorPane xmlns="http://javafx.com/javafx/8.0.141" xmlns:fx="http://javafx.com/fxml/1" fx:id="AnchorMain" minWidth="900.0" prefHeight="600.0" prefWidth="1200.0">
+    <children>
+        <StackPane AnchorPane.bottomAnchor="0.0" AnchorPane.leftAnchor="0.0" AnchorPane.rightAnchor="0.0" AnchorPane.topAnchor="0.0">
+            <children>
+                <BorderPane>
+                    <top>
+                        <AnchorPane fx:id="apBrowse" styleClass="screen-header" BorderPane.alignment="CENTER">
+                            <children>
+                                <GridPane hgap="8.0" vgap="4.0" AnchorPane.bottomAnchor="6.0" AnchorPane.leftAnchor="6.0" AnchorPane.rightAnchor="6.0" AnchorPane.topAnchor="6.0">
+                                    <columnConstraints>
+                                        <ColumnConstraints halignment="RIGHT" minWidth="90.0" prefWidth="90.0"/>
+                                        <ColumnConstraints minWidth="230.0" prefWidth="230.0"/>
+                                        <ColumnConstraints halignment="RIGHT" minWidth="90.0" prefWidth="90.0"/>
+                                        <ColumnConstraints minWidth="230.0" prefWidth="230.0"/>
+                                        <ColumnConstraints halignment="RIGHT" minWidth="90.0" prefWidth="90.0"/>
+                                        <ColumnConstraints minWidth="230.0" prefWidth="230.0"/>
+                                        <ColumnConstraints hgrow="ALWAYS"/>
+                                    </columnConstraints>
+                                    <rowConstraints>
+                                        <RowConstraints minHeight="28.0" prefHeight="28.0"/>
+                                        <RowConstraints minHeight="28.0" prefHeight="28.0"/>
+                                        <RowConstraints minHeight="28.0" prefHeight="28.0"/>
+                                    </rowConstraints>
+                                    <children>
+                                        <Label text="Report"/>
+                                        <ComboBox fx:id="cmbReport" maxWidth="1.7976931348623157E308" GridPane.columnIndex="1"/>
+                                        <Label text="Date From" GridPane.rowIndex="1"/>
+                                        <DatePicker fx:id="dpDateFrom" maxWidth="1.7976931348623157E308" GridPane.columnIndex="1" GridPane.rowIndex="1"/>
+                                        <Label text="To" GridPane.rowIndex="2"/>
+                                        <DatePicker fx:id="dpDateTo" maxWidth="1.7976931348623157E308" GridPane.columnIndex="1" GridPane.rowIndex="2"/>
+                                        <Label text="Industry" GridPane.columnIndex="2"/>
+                                        <TextField fx:id="tfSearchIndustry" GridPane.columnIndex="3"/>
+                                        <Label text="Category" GridPane.columnIndex="2" GridPane.rowIndex="1"/>
+                                        <TextField fx:id="tfSearchCategory" GridPane.columnIndex="3" GridPane.rowIndex="1"/>
+                                        <Label text="Branch" GridPane.columnIndex="2" GridPane.rowIndex="2"/>
+                                        <TextField fx:id="tfSearchBranch" GridPane.columnIndex="3" GridPane.rowIndex="2"/>
+                                        <Label text="Supplier" GridPane.columnIndex="4"/>
+                                        <TextField fx:id="tfSearchSupplier" GridPane.columnIndex="5"/>
+                                        <Label text="Item" GridPane.columnIndex="4" GridPane.rowIndex="1"/>
+                                        <TextField fx:id="tfSearchItem" GridPane.columnIndex="5" GridPane.rowIndex="1">
+                                            <tooltip>
+                                                <Tooltip text="Part of the item description (not used by the register)"/>
+                                            </tooltip>
+                                        </TextField>
+                                    </children>
+                                </GridPane>
+                            </children>
+                        </AnchorPane>
+                    </top>
+                    <center>
+                        <AnchorPane styleClass="screen-body" BorderPane.alignment="CENTER">
+                            <children>
+                                <VBox spacing="6.0" styleClass="screen-card" AnchorPane.leftAnchor="6.0" AnchorPane.rightAnchor="6.0" AnchorPane.topAnchor="6.0">
+                                    <padding>
+                                        <Insets bottom="8.0" left="8.0" right="8.0" top="6.0"/>
+                                    </padding>
+                                    <children>
+                                        <Label styleClass="section-title" maxWidth="1.7976931348623157E308" text="About this report"/>
+                                        <Label fx:id="lblDescription" wrapText="true" maxWidth="1.7976931348623157E308"/>
+                                        <Label wrapText="true" maxWidth="1.7976931348623157E308" text="The filters contain the text typed. Direct quotations (no source request) show &quot;Direct&quot; in the Source column. The report opens in the report viewer, where it can be printed or saved."/>
+                                    </children>
+                                </VBox>
+                            </children>
+                        </AnchorPane>
+                    </center>
+                    <bottom>
+                        <HBox alignment="CENTER_LEFT" minHeight="40.0" prefHeight="40.0" spacing="8.0" styleClass="screen-footer" BorderPane.alignment="CENTER">
+                            <padding>
+                                <Insets left="8.0" right="8.0"/>
+                            </padding>
+                            <children>
+                                <Label fx:id="lblSource" text="Company" styleClass="footer-source"/>
+                                <Region HBox.hgrow="ALWAYS"/>
+                                <Button fx:id="btnPrint" contentDisplay="LEFT" mnemonicParsing="false" onAction="#cmdButton_Click" styleClass="button_process" stylesheets="@../css/StyleSheet.css" text="Print">
+                                    <graphic>
+                                        <FontAwesomeIconView glyphName="PRINT" size="14"/>
+                                    </graphic>
+                                    <tooltip>
+                                        <Tooltip text="Show the report (Ctrl+P)"/>
+                                    </tooltip>
+                                </Button>
+                                <Region styleClass="footer-divider"/>
+                                <Button fx:id="btnClose" contentDisplay="LEFT" mnemonicParsing="false" onAction="#cmdButton_Click" styleClass="button_process" stylesheets="@../css/StyleSheet.css" text="Close">
+                                    <graphic>
+                                        <FontAwesomeIconView glyphName="POWER_OFF" size="14"/>
+                                    </graphic>
+                                </Button>
+                            </children>
+                        </HBox>
+                    </bottom>
+                </BorderPane>
+            </children>
+        </StackPane>
+    </children>
+    <stylesheets>
+        <URL value="@../css/StyleSheet.css"/>
+        <URL value="@../css/Tables.css"/>
+    </stylesheets>
+</AnchorPane>

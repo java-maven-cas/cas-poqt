@@ -5,10 +5,11 @@
 package ph.com.guanzongroup.cas.poqt.ui;
 import ph.com.guanzongroup.cas.poqt.ui.utility.EnterSearch;
 import ph.com.guanzongroup.cas.poqt.ui.utility.ScreenShortcuts;
+import ph.com.guanzongroup.cas.poqt.ui.utility.TableKeys;
 import ph.com.guanzongroup.cas.poqt.ui.utility.SearchFields;
 
-import org.guanzon.appdriver.agent.screen.ScreenFooter;
-import org.guanzon.appdriver.agent.screen.ScreenInterface;
+import ph.com.guanzongroup.appdriver.agent.screen.ScreenFooter;
+import ph.com.guanzongroup.appdriver.agent.screen.ScreenInterface;
 import ph.com.guanzongroup.cas.poqt.ui.utility.CustomCommonUtil;
 import ph.com.guanzongroup.cas.poqt.ui.utility.JFXUtil;
 import java.net.URL;
@@ -40,19 +41,22 @@ import static javafx.scene.input.KeyCode.UP;
 import javafx.scene.input.KeyEvent;
 import javafx.scene.layout.AnchorPane;
 import javafx.scene.layout.HBox;
-import org.guanzon.appdriver.agent.ShowMessageFX;
-import org.guanzon.appdriver.base.CommonUtils;
-import org.guanzon.appdriver.base.GuanzonException;
-import org.guanzon.appdriver.base.MiscUtil;
-import org.guanzon.appdriver.base.SQLUtil;
-import org.guanzon.appdriver.constant.EditMode;
+import javafx.scene.control.ComboBox;
+import javafx.scene.image.ImageView;
+import javafx.scene.layout.StackPane;
+import ph.com.guanzongroup.appdriver.agent.ShowMessageFX;
+import ph.com.guanzongroup.appdriver.base.CommonUtils;
+import ph.com.guanzongroup.appdriver.base.GuanzonException;
+import ph.com.guanzongroup.appdriver.base.MiscUtil;
+import ph.com.guanzongroup.appdriver.base.SQLUtil;
+import ph.com.guanzongroup.appdriver.constant.EditMode;
 import java.text.SimpleDateFormat;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
 import java.util.Date;
 import java.util.concurrent.atomic.AtomicReference;
 import javafx.scene.control.CheckBox;
-import org.guanzon.appdriver.base.GRiderCAS;
+import ph.com.guanzongroup.appdriver.base.GRiderCAS;
 import org.json.simple.JSONObject;
 import ph.com.guanzongroup.cas.poqt.services.QuotationControllers;
 import ph.com.guanzongroup.cas.poqt.status.POQuotationRequestStatus;
@@ -88,9 +92,13 @@ public class POQuotationRequest_HistoryController implements Initializable, Scre
     @FXML
     private AnchorPane apMainAnchor, apBrowse, apButton, apTransactionInfo, apMaster, apDetail;
     @FXML
+    private Label lblStockPosition, lblServed; //WI-0022: the item's stock position and served quantity
+    @FXML
     private Label lblSource, lblStatus;
     @FXML
     private TextField tfSearchDepartment, tfSearchCategory, tfSearchReferenceNo, tfTransactionNo, tfReferenceNo, tfDepartment, tfDestination, tfCategory, tfBrand, tfModel, tfBarcode, tfDescription, tfCost, tfQuantity;
+    @FXML
+    private TextField tfInventoryType; //WI-0022 (IR-FR-002)
     @FXML
     private DatePicker dpSearchTransactionDate, dpTransactionDate, dpExpectedDate;
     @FXML
@@ -98,11 +106,31 @@ public class POQuotationRequest_HistoryController implements Initializable, Scre
     @FXML
     private Button btnBrowse, btnHistory, btnClose;
     @FXML
+    private Button btnQuotations; //WI-0022 (IR-FR-021)
+    @FXML
+    private Label lblOverdue; //WI-0022 aging alert (IR-FR-013)
+    @FXML
     private TextArea taRemarks;
     @FXML
     private TableView tblViewTransDetails;
     @FXML
     private TableColumn tblRowNoDetail, tblBarcodeDetail, tblDescriptionDetail, tblCostDetail, tblQuantityDetail, tblTotalDetail;
+    @FXML
+    private TableView tblAttachments; //WI-0022 (IR-SF-017): the Attachments tab, view only
+    @FXML
+    private TableColumn tblRowNoAttachment, tblFileNameAttachment;
+    @FXML
+    private TextField tfAttachmentNo;
+    @FXML
+    private ComboBox cmbAttachmentType;
+    @FXML
+    private StackPane stackPane1;
+    @FXML
+    private ImageView imageView;
+    @FXML
+    private Button btnDownloadAttachment, btnArrowLeft, btnArrowRight;
+
+    private RequestAttachmentsPane poAttachments;
 
     @Override
     public void initialize(URL url, ResourceBundle rb) {
@@ -118,6 +146,10 @@ public class POQuotationRequest_HistoryController implements Initializable, Scre
         initDatePickers();
         initDetailsGrid();
         initTableOnClick();
+        //WI-0022 (IR-BR-029): attachments are viewed here, not added or removed
+        poAttachments = new RequestAttachmentsPane(pxeModuleName, () -> poController.POQuotationRequest(),
+                tblAttachments, tblRowNoAttachment, tblFileNameAttachment, tfAttachmentNo, cmbAttachmentType,
+                stackPane1, imageView, null, null, btnDownloadAttachment, btnArrowLeft, btnArrowRight);
         clearTextFields();
         pnEditMode = poController.POQuotationRequest().getEditMode();
         initButton(pnEditMode);
@@ -188,6 +220,13 @@ public class POQuotationRequest_HistoryController implements Initializable, Scre
                             return;
                         }
                         break;
+                    case "btnQuotations": //WI-0022 (IR-FR-021)
+                        if (pnEditMode != EditMode.READY && pnEditMode != EditMode.UPDATE) {
+                            ShowMessageFX.Warning(null, pxeModuleName, "Please load a request first.");
+                            return;
+                        }
+                        RequestQuotationsView.show(btnClose.getScene().getWindow(), poController.POQuotationRequest(), pxeModuleName);
+                        break;
                     case "btnHistory":
                         if (pnEditMode != EditMode.READY && pnEditMode != EditMode.UPDATE) {
                             ShowMessageFX.Warning("No transaction status history to load!", pxeModuleName, null);
@@ -231,6 +270,7 @@ public class POQuotationRequest_HistoryController implements Initializable, Scre
             JFXUtil.setDisabled(lbShow, tfBrand, tfModel, tfBarcode, tfDescription);
 
             JFXUtil.setStatusValue(lblStatus, POQuotationRequestStatus.class, pnEditMode == EditMode.UNKNOWN ? "-1" : poController.POQuotationRequest().Master().getTransactionStatus());
+            RequestQuotationsView.showOverdue(poController.POQuotationRequest(), lblOverdue);
 
             // Transaction Date
             tfTransactionNo.setText(poController.POQuotationRequest().Master().getTransactionNo());
@@ -244,6 +284,7 @@ public class POQuotationRequest_HistoryController implements Initializable, Scre
             tfDepartment.setText(poController.POQuotationRequest().Master().Department().getDescription());
             tfDestination.setText(poController.POQuotationRequest().Master().Destination().getBranchName());
             tfCategory.setText(poController.POQuotationRequest().Master().Category2().getDescription());
+            tfInventoryType.setText(poController.POQuotationRequest().Master().InventoryType().getDescription());
 
             taRemarks.setText(poController.POQuotationRequest().Master().getRemarks());
 
@@ -277,6 +318,7 @@ public class POQuotationRequest_HistoryController implements Initializable, Scre
             tfDescription.setText(poController.POQuotationRequest().Detail(pnDetail).getDescription());
             tfCost.setText(CustomCommonUtil.setIntegerValueToDecimalFormat(poController.POQuotationRequest().Detail(pnDetail).getUnitPrice(), true));
             tfQuantity.setText(CustomCommonUtil.setIntegerValueToDecimalFormat(poController.POQuotationRequest().Detail(pnDetail).getQuantity(), false));
+            RequestItemInfo.show(poController.POQuotationRequest(), pnDetail, lblStockPosition, lblServed);
 
             JFXUtil.updateCaretPositions(apDetail);
         } catch (SQLException | GuanzonException ex) {
@@ -286,6 +328,11 @@ public class POQuotationRequest_HistoryController implements Initializable, Scre
     }
 
     private void tableKeyEvents(KeyEvent event) {
+        //only the row keys belong to the table; the others (Ctrl+O, Ctrl+E, Ctrl+S, Esc) go on to the
+        //screen shortcuts (user test 2026-12-23, GN-18: they did nothing after a click in the table)
+        if (!TableKeys.isRowMove(event.getCode())) {
+            return;
+        }
         if (details_data.size() > 0) {
             TableView currentTable = (TableView) event.getSource();
             TablePosition focusedCell = currentTable.getFocusModel().getFocusedCell();
@@ -567,10 +614,12 @@ public class POQuotationRequest_HistoryController implements Initializable, Scre
         boolean lbShow3 = (fnValue == EditMode.READY || fnValue == EditMode.UNKNOWN);
 
         // Manage visibility and managed state of other buttons
-        JFXUtil.setButtonsVisibility(lbShow2, btnHistory);
+        JFXUtil.setButtonsVisibility(lbShow2, btnHistory, btnQuotations);
         JFXUtil.setButtonsVisibility(lbShow3, btnBrowse, btnClose);
 
         JFXUtil.setDisabled(true, taRemarks, apMaster, apDetail);
+        //WI-0022: the loaded request's attachments (view only on this screen)
+        poAttachments.refresh(false);
     }
 
     public void initDetailsGrid() {
@@ -597,6 +646,8 @@ public class POQuotationRequest_HistoryController implements Initializable, Scre
     public void clearTextFields() {
         JFXUtil.setValueToNull(previousSearchedTextField, lastFocusedTextField);
         JFXUtil.clearTextFields(apMaster, apDetail, apBrowse);
+        lblStockPosition.setText("");
+        lblServed.setText("");
     }
 
     // =====================================================================
