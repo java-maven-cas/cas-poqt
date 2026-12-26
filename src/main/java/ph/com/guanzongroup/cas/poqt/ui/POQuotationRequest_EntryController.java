@@ -11,6 +11,7 @@ import ph.com.guanzongroup.cas.poqt.ui.utility.SuggestPick;
 import ph.com.guanzongroup.cas.poqt.utility.Suggestion;
 import ph.com.guanzongroup.cas.poqt.ui.utility.EnterSearch;
 import ph.com.guanzongroup.cas.poqt.ui.utility.ScreenShortcuts;
+import ph.com.guanzongroup.cas.poqt.ui.utility.TableKeys;
 import ph.com.guanzongroup.cas.poqt.ui.utility.SearchFields;
 import ph.com.guanzongroup.appdriver.agent.screen.ScreenFooter;
 import ph.com.guanzongroup.appdriver.agent.screen.ScreenAccess;
@@ -485,6 +486,11 @@ public class POQuotationRequest_EntryController implements Initializable, Screen
     }
 
     private void tableKeyEvents(KeyEvent event) {
+        //only the row keys belong to the table; the others (Ctrl+O, Ctrl+E, Ctrl+S, Esc) go on to the
+        //screen shortcuts (user test 2026-12-23, GN-18: they did nothing after a click in the table)
+        if (!TableKeys.isRowMove(event.getCode())) {
+            return;
+        }
         if (details_data.size() > 0) {
             TableView currentTable = (TableView) event.getSource();
             TablePosition focusedCell = currentTable.getFocusModel().getFocusedCell();

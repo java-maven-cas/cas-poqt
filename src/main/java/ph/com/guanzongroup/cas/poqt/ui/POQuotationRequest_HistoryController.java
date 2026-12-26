@@ -5,6 +5,7 @@
 package ph.com.guanzongroup.cas.poqt.ui;
 import ph.com.guanzongroup.cas.poqt.ui.utility.EnterSearch;
 import ph.com.guanzongroup.cas.poqt.ui.utility.ScreenShortcuts;
+import ph.com.guanzongroup.cas.poqt.ui.utility.TableKeys;
 import ph.com.guanzongroup.cas.poqt.ui.utility.SearchFields;
 
 import ph.com.guanzongroup.appdriver.agent.screen.ScreenFooter;
@@ -327,6 +328,11 @@ public class POQuotationRequest_HistoryController implements Initializable, Scre
     }
 
     private void tableKeyEvents(KeyEvent event) {
+        //only the row keys belong to the table; the others (Ctrl+O, Ctrl+E, Ctrl+S, Esc) go on to the
+        //screen shortcuts (user test 2026-12-23, GN-18: they did nothing after a click in the table)
+        if (!TableKeys.isRowMove(event.getCode())) {
+            return;
+        }
         if (details_data.size() > 0) {
             TableView currentTable = (TableView) event.getSource();
             TablePosition focusedCell = currentTable.getFocusModel().getFocusedCell();
